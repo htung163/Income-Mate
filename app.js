@@ -234,10 +234,10 @@
     var list = rows.filter(function (x) { return x.ts >= r.from.getTime() && x.ts < r.to.getTime(); })
       .sort(function (a, b) { return b.ts - a.ts; });
     var s = sum(list);
-    $('rThu').textContent = short(s.thu); $('rThu').title = money(s.thu);
-    $('rChi').textContent = short(s.chi); $('rChi').title = money(s.chi);
+    $('rThu').textContent = money(s.thu);
+    $('rChi').textContent = money(s.chi);
     $('rNetK').textContent = s.net >= 0 ? 'Lãi' : 'Lỗ';
-    $('rNet').textContent = short(s.net); $('rNet').title = money(s.net, true);
+    $('rNet').textContent = money(s.net, true);
     $('rNet').className = 'v ' + (s.net >= 0 ? 'pos' : 'neg');
 
     // Cột của biểu đồ: theo ngày (tháng) hoặc theo tháng (quý, năm)
