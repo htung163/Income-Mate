@@ -337,19 +337,32 @@
 
   function openSettings() {
     var connected = cfg && !cfg.demo;
-    $('cUrl').value = connected ? cfg.url : ''; $('cKey').value = connected ? cfg.key : '';
+    $('cUrl').value = ''; $('cKey').value = ''; // không bao giờ hiện lại địa chỉ / mã đã lưu
     $('cErr').textContent = '';
+    $('connStatus').classList.toggle('hide', !connected);
+    $('connectForm').classList.toggle('hide', !!connected);
     $('connectedBox').classList.toggle('hide', !connected);
     $('setTitle').textContent = connected ? 'Cài đặt' : 'Kết nối dữ liệu';
     $('closeSettings').classList.toggle('hide', !cfg);
     $('demoBtn').classList.toggle('hide', !!connected);
     $('booksBox').classList.toggle('hide', !(connected && cfg.owner));
+    $('booksOld').classList.add('hide');
     if (connected && cfg.owner) loadBooks();
-    else if (connected && cfg.owner === undefined) { // bản cũ chưa biết mình là chủ hay không
-      api({ a: 'ping' }).then(function (j) { cfg.owner = !!j.owner; save(LS.cfg, cfg); if (cfg.owner) { $('booksBox').classList.remove('hide'); loadBooks(); } }).catch(function () {});
+    if (connected) { // hỏi lại máy chủ mỗi lần mở: có thể Code.gs vừa được cập nhật
+      api({ a: 'ping' }).then(function (j) {
+        var oldServer = !('owner' in j);
+        cfg.owner = !!j.owner; save(LS.cfg, cfg);
+        $('booksOld').classList.toggle('hide', !oldServer);
+        if (cfg.owner && $('booksBox').classList.contains('hide')) { $('booksBox').classList.remove('hide'); loadBooks(); }
+        if (!cfg.owner) $('booksBox').classList.add('hide');
+      }).catch(function () {});
     }
     $('settings').classList.add('show');
   }
+  $('changeConn').onclick = function () {
+    $('connStatus').classList.add('hide'); $('connectForm').classList.remove('hide');
+    $('cErr').textContent = 'Kết nối mới sẽ thay kết nối hiện tại trên máy này.';
+  };
   $('openSettings').onclick = openSettings;
   $('closeSettings').onclick = function () { $('settings').classList.remove('show'); };
   $('sync').onclick = function () { if (!cfg) openSettings(); else sync(); };

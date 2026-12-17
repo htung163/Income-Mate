@@ -128,6 +128,10 @@ nav.tabs button.on { color: var(--accent); }
 .btn.ghost { background: var(--soft); color: var(--ink); }
 .err { color: var(--chi-ink); font-size: 14px; margin-top: 8px; min-height: 1em; }
 .hide { display: none !important; }
+.connok { display: flex; gap: 12px; align-items: center; margin-top: 12px; padding: 12px 14px; background: var(--soft); border-radius: 14px; }
+.connok span { font-size: 22px; }
+.connok b { display: block; }
+.connok small { display: block; color: var(--ink-2); font-size: 12px; }
 .newbook { display: flex; gap: 8px; margin-top: 10px; }
 .newbook input { flex: 1; min-width: 0; }
 .newbook button { border: 0; border-radius: 12px; padding: 0 16px; background: var(--accent); color: var(--accent-ink); font-weight: 650; cursor: pointer; }
@@ -215,15 +219,21 @@ nav.tabs button.on { color: var(--accent); }
 <div class="sheet" id="settings">
   <div class="panel">
     <h3 id="setTitle">Kết nối dữ liệu</h3>
-    <div class="muted small" id="setIntro">Copy <b>link kết nối</b> từ máy đã kết nối (⚙ → Copy link kết nối), rồi bấm nút dưới đây.</div>
-    <button class="btn" id="cPaste">📋 Dán link kết nối</button>
-    <div class="muted small" style="margin-top:16px">Hoặc nhập tay:</div>
-    <label for="cUrl">Địa chỉ Web app, hoặc link / mã kết nối</label>
-    <input id="cUrl" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" autocorrect="off" spellcheck="false">
-    <label for="cKey">Mã bí mật</label>
-    <input id="cKey" placeholder="VD: K7Q2MX4PAB" autocapitalize="characters" autocorrect="off" spellcheck="false">
-    <div class="err" id="cErr"></div>
-    <button class="btn ghost" id="cSave">Kết nối</button>
+    <div id="connStatus" class="hide">
+      <div class="connok"><span>✅</span><div><b>Đã kết nối</b><small>Địa chỉ và mã bí mật được giấu để không bị lộ.</small></div></div>
+      <button class="btn ghost" id="changeConn">Đổi kết nối khác</button>
+    </div>
+    <div id="connectForm">
+      <div class="muted small" id="setIntro">Copy <b>link kết nối</b> từ máy đã kết nối (⚙ → Copy link kết nối), rồi bấm nút dưới đây.</div>
+      <button class="btn" id="cPaste">📋 Dán link kết nối</button>
+      <div class="muted small" style="margin-top:16px">Hoặc nhập tay:</div>
+      <label for="cUrl">Địa chỉ Web app, hoặc link / mã kết nối</label>
+      <input id="cUrl" type="password" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
+      <label for="cKey">Mã bí mật</label>
+      <input id="cKey" type="password" placeholder="VD: K7Q2MX4PAB" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="off">
+      <div class="err" id="cErr"></div>
+      <button class="btn ghost" id="cSave">Kết nối</button>
+    </div>
 
     <div id="connectedBox" class="hide">
       <label>Dùng trên máy khác (iPhone ↔ máy tính)</label>
@@ -236,6 +246,7 @@ nav.tabs button.on { color: var(--accent); }
         <div class="newbook"><input id="bName" placeholder="Tên người dùng, VD: Lan" maxlength="40"><button id="bCreate">Tạo sổ</button></div>
         <div id="bList"></div>
       </div>
+      <div id="booksOld" class="hide muted small" style="margin-top:14px">💡 Muốn tạo sổ cho người khác? Cần cập nhật <b>Code.gs</b> trên Google lên bản mới (xem mục “Thêm người dùng mới” trong hướng dẫn).</div>
     </div>
     <button class="btn ghost" id="demoBtn">Dùng thử (dữ liệu chỉ lưu trên máy này)</button>
     <button class="btn ghost" id="closeSettings">Đóng</button>
