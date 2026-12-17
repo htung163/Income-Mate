@@ -213,12 +213,12 @@
   });
   $('prev').onclick = function () { shift(-1); };
   $('next').onclick = function () { shift(1); };
-  function shift(n) {
+  function shift(n, silent) {
     var y = anchor.getFullYear(), m = anchor.getMonth();
     if (pmode === 'month') anchor = new Date(y, m + n, 1);
     else if (pmode === 'quarter') anchor = new Date(y, m + 3 * n, 1);
     else anchor = new Date(y + n, m, 1);
-    renderReport();
+    if (!silent) renderReport();
   }
 
   function periodRange() {
@@ -228,49 +228,102 @@
     return { from: new Date(y, 0, 1), to: new Date(y + 1, 0, 1), label: 'Năm ' + y };
   }
 
-  function renderReport() {
-    var r = periodRange();
-    $('pLabel').textContent = r.label;
-    var list = rows.filter(function (x) { return x.ts >= r.from.getTime() && x.ts < r.to.getTime(); })
-      .sort(function (a, b) { return b.ts - a.ts; });
-    var s = sum(list);
-    $('rThu').textContent = money(s.thu);
-    $('rChi').textContent = money(s.chi);
-    $('rNetK').textContent = s.net >= 0 ? 'Lãi' : 'Lỗ';
-    $('rNet').textContent = money(s.net, true);
-    $('rNet').className = 'v ' + (s.net >= 0 ? 'pos' : 'neg');
+  var catFilter = null; // {name, inc} khi đang xem 1 nhóm
 
-    // Cột của biểu đồ: theo ngày (tháng) hoặc theo tháng (quý, năm)
+  function inRange(r) { return function (x) { return x.ts >= r.from.getTime() && x.ts < r.to.getTime(); }; }
+  function prevRange() {
+    var keep = anchor; shift(-1, true); var r = periodRange(); anchor = keep; return r;
+  }
+  function makeBuckets(r, list) {
     var buckets = [];
     if (pmode === 'month') {
       var days = new Date(r.from.getFullYear(), r.from.getMonth() + 1, 0).getDate();
-      for (var i = 1; i <= days; i++) buckets.push({ label: String(i), full: i + '/' + (r.from.getMonth() + 1), thu: 0, chi: 0 });
-      list.forEach(function (x) { var b = buckets[new Date(x.ts).getDate() - 1]; if (x.amount > 0) b.thu += x.amount; else b.chi -= x.amount; });
+      for (var i = 1; i <= days; i++) buckets.push({ label: String(i), full: i + '/' + (r.from.getMonth() + 1), thu: 0, chi: 0, n: 0 });
+      list.forEach(function (x) { var b = buckets[new Date(x.ts).getDate() - 1]; b.n++; if (x.amount > 0) b.thu += x.amount; else b.chi -= x.amount; });
     } else {
       var m0 = r.from.getMonth(), n = pmode === 'quarter' ? 3 : 12;
-      for (var j = 0; j < n; j++) buckets.push({ label: 'T' + (m0 + j + 1), full: 'Tháng ' + (m0 + j + 1) + '/' + r.from.getFullYear(), thu: 0, chi: 0 });
-      list.forEach(function (x) { var b = buckets[new Date(x.ts).getMonth() - m0]; if (x.amount > 0) b.thu += x.amount; else b.chi -= x.amount; });
+      for (var j = 0; j < n; j++) buckets.push({ label: 'T' + (m0 + j + 1), full: 'Tháng ' + (m0 + j + 1) + '/' + r.from.getFullYear(), thu: 0, chi: 0, n: 0 });
+      list.forEach(function (x) { var b = buckets[new Date(x.ts).getMonth() - m0]; b.n++; if (x.amount > 0) b.thu += x.amount; else b.chi -= x.amount; });
     }
-    drawChart(buckets);
-
-    // Nhóm chi tiêu
-    var cats = {};
-    list.forEach(function (x) { if (x.amount < 0) cats[x.cat] = (cats[x.cat] || 0) - x.amount; });
-    var keys = Object.keys(cats).sort(function (a, b) { return cats[b] - cats[a]; });
-    var max = keys.length ? cats[keys[0]] : 1;
-    $('catsCard').classList.toggle('hide', !keys.length);
-    $('cats').innerHTML = keys.map(function (k) {
-      return '<div class="cat"><span>' + esc(k) + ' <span class="muted small">' + Math.round(cats[k] / s.chi * 100) + '%</span></span><span class="v">' + money(cats[k]) + '</span>' +
-        '<div class="bar"><span style="width:' + Math.max(2, cats[k] / max * 100) + '%"></span></div></div>';
-    }).join('');
-
-    $('detail').innerHTML = listHtml(list, 'Không có khoản nào trong ' + r.label.toLowerCase() + '.');
+    return buckets;
+  }
+  function groupRows(list, keyFn, total, cls, clickable) {
+    var g = {}, cnt = {};
+    list.forEach(function (x) { var k = keyFn(x); g[k] = (g[k] || 0) + Math.abs(x.amount); cnt[k] = (cnt[k] || 0) + 1; });
+    var keys = Object.keys(g).sort(function (a, b) { return g[b] - g[a]; });
+    var max = keys.length ? g[keys[0]] : 1;
+    return { n: keys.length, html: keys.map(function (k) {
+      var tag = clickable ? 'button' : 'div';
+      return '<' + tag + ' class="cat"' + (clickable ? ' data-cat="' + esc(k) + '" data-inc="' + clickable + '"' : '') + '><span>' + esc(k) +
+        ' <span class="muted small">' + (clickable ? Math.round(g[k] / total * 100) + '%' : cnt[k] + ' lần') + '</span></span><span class="v">' + money(g[k]) + '</span>' +
+        '<div class="bar ' + cls + '"><span style="width:' + Math.max(2, g[k] / max * 100) + '%"></span></div></' + tag + '>';
+    }).join('') };
   }
 
-  function drawChart(buckets) {
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('button.cat'); if (!b) return;
+    catFilter = { name: b.dataset.cat, inc: b.dataset.inc === 'in' };
+    renderReport(); window.scrollTo(0, 0);
+  });
+  $('catBack').onclick = function () { catFilter = null; renderReport(); };
+
+  function renderReport() {
+    var r = periodRange();
+    $('pLabel').textContent = r.label;
+    var all = rows.filter(inRange(r)).sort(function (a, b) { return b.ts - a.ts; });
+    var cf = catFilter;
+    $('catBar').classList.toggle('hide', !cf);
+
+    if (!cf) {
+      var s = sum(all);
+      $('rThuK').textContent = 'Tiền vào'; $('rThu').textContent = money(s.thu); $('rThu').className = 'v pos';
+      $('rChiK').textContent = 'Tiền ra'; $('rChi').textContent = money(s.chi); $('rChi').className = 'v neg';
+      $('rNetK').textContent = s.net >= 0 ? 'Lãi' : 'Lỗ';
+      $('rNet').textContent = money(s.net, true); $('rNet').className = 'v ' + (s.net >= 0 ? 'pos' : 'neg');
+      drawChart(makeBuckets(r, all), null);
+
+      var out = groupRows(all.filter(function (x) { return x.amount < 0; }), function (x) { return x.cat; }, s.chi, '', 'out');
+      $('catsTitle').textContent = 'Tiền ra theo nhóm · chạm để xem chi tiết';
+      $('catsCard').classList.toggle('hide', !out.n); $('cats').innerHTML = out.html;
+      var inn = groupRows(all.filter(function (x) { return x.amount > 0; }), function (x) { return x.cat; }, s.thu, 'in', 'in');
+      $('catsInCard').classList.toggle('hide', !inn.n); $('catsIn').innerHTML = inn.html;
+      $('detail').innerHTML = listHtml(all, 'Không có khoản nào trong ' + r.label.toLowerCase() + '.');
+      return;
+    }
+
+    // ----- Báo cáo 1 nhóm -----
+    var pick = function (x) { return x.cat === cf.name && (x.amount > 0) === cf.inc; };
+    var list = all.filter(pick);
+    var total = list.reduce(function (t, x) { return t + Math.abs(x.amount); }, 0);
+    var prev = rows.filter(inRange(prevRange())).filter(pick).reduce(function (t, x) { return t + Math.abs(x.amount); }, 0);
+    var periodTotal = all.filter(function (x) { return (x.amount > 0) === cf.inc; }).reduce(function (t, x) { return t + Math.abs(x.amount); }, 0);
+    $('catName').textContent = cf.name;
+    $('rThuK').innerHTML = 'Tổng ' + (cf.inc ? 'tiền vào' : 'tiền ra') + (periodTotal ? ' <span class="sub">· ' + Math.round(total / periodTotal * 100) + '% của kỳ</span>' : '');
+    $('rThu').textContent = money(total); $('rThu').className = 'v ' + (cf.inc ? 'pos' : 'neg');
+    $('rChiK').textContent = 'Số lần · trung bình';
+    $('rChi').textContent = list.length + ' lần' + (list.length ? ' · ' + money(Math.round(total / list.length)) : ''); $('rChi').className = 'v';
+    $('rNetK').textContent = 'So với kỳ trước';
+    var diff = total - prev, pct = prev ? Math.round(diff / prev * 100) : null;
+    $('rNet').textContent = prev || total ? (diff >= 0 ? '+' : '−') + NF.format(Math.abs(diff)) + ' đ' + (pct !== null ? ' (' + (pct >= 0 ? '+' : '') + pct + '%)' : '') : '—';
+    // tiền ra tăng là xấu (đỏ), tiền vào tăng là tốt (xanh)
+    $('rNet').className = 'v ' + (diff === 0 ? '' : ((diff > 0) === cf.inc ? 'pos' : 'neg'));
+    drawChart(makeBuckets(r, list), cf.inc ? 'thu' : 'chi');
+
+    var notes = groupRows(list, function (x) { return x.note.toLowerCase(); }, total, cf.inc ? 'in' : '', false);
+    $('catsTitle').textContent = 'Theo lý do';
+    $('catsCard').classList.toggle('hide', !notes.n); $('cats').innerHTML = notes.html;
+    $('catsInCard').classList.add('hide');
+    $('detail').innerHTML = listHtml(list, 'Không có khoản nào của nhóm “' + esc(cf.name) + '” trong ' + r.label.toLowerCase() + '.');
+  }
+
+  function drawChart(buckets, single) {
     var box = $('chart'), tip = $('tip');
     var W = Math.max(280, box.clientWidth || 320), H = 170, L = 40, R = 4, T = 10, B = 22;
-    var nets = buckets.map(function (b) { return b.thu - b.chi; });
+    var nets = buckets.map(function (b) { return single ? b[single] : b.thu - b.chi; });
+    var posColor = single === 'chi' ? '--neg' : '--pos';
+    $('legend').innerHTML = single
+      ? '<span><i style="background:var(' + posColor + ')"></i>' + (single === 'chi' ? 'Tiền ra' : 'Tiền vào') + ' ' + (pmode === 'month' ? 'theo ngày' : 'theo tháng') + '</span>'
+      : '<span><i style="background:var(--pos)"></i>Lãi</span><span><i style="background:var(--neg)"></i>Lỗ</span><span>' + (pmode === 'month' ? 'theo ngày' : 'theo tháng') + '</span>';
     var hi = Math.max(0, Math.max.apply(null, nets)), lo = Math.min(0, Math.min.apply(null, nets));
     if (hi === 0 && lo === 0) hi = 1;
     var y = function (v) { return T + (hi - v) / (hi - lo) * (H - T - B); };
@@ -289,20 +342,22 @@
         var yv = y(net), h = Math.abs(yv - y0), rr = Math.min(4, h, bw / 2), x0 = cx - bw / 2, x1 = cx + bw / 2, d;
         if (net > 0) d = 'M' + x0 + ',' + y0 + 'V' + (yv + rr) + 'Q' + x0 + ',' + yv + ' ' + (x0 + rr) + ',' + yv + 'H' + (x1 - rr) + 'Q' + x1 + ',' + yv + ' ' + x1 + ',' + (yv + rr) + 'V' + y0 + 'Z';
         else d = 'M' + x0 + ',' + y0 + 'V' + (yv - rr) + 'Q' + x0 + ',' + yv + ' ' + (x0 + rr) + ',' + yv + 'H' + (x1 - rr) + 'Q' + x1 + ',' + yv + ' ' + x1 + ',' + (yv - rr) + 'V' + y0 + 'Z';
-        svg += '<path d="' + d + '" fill="var(' + (net > 0 ? '--pos' : '--neg') + ')"/>';
+        svg += '<path d="' + d + '" fill="var(' + (net > 0 ? posColor : '--neg') + ')"/>';
       }
       if (i % every === 0 || (every > 1 && i === buckets.length - 1 && i % every > 2)) svg += '<text x="' + cx + '" y="' + (H - 6) + '" text-anchor="middle">' + b.label + '</text>';
       svg += '<rect data-i="' + i + '" x="' + (L + step * i) + '" y="0" width="' + step + '" height="' + H + '" fill="transparent"/>';
     });
     svg += '</svg>';
     box.innerHTML = svg; box.appendChild(tip);
-    $('cUnit').textContent = pmode === 'month' ? 'theo ngày' : 'theo tháng';
 
     var s = box.querySelector('svg');
     function show(e) {
       var t = e.target.closest('rect[data-i]'); if (!t) return hide();
-      var b = buckets[+t.dataset.i], net = b.thu - b.chi, rect = s.getBoundingClientRect(), k = rect.width / W;
-      tip.innerHTML = '<b>' + b.full + '</b>Vào: ' + money(b.thu) + '<br>Ra: ' + money(b.chi) + '<br>' + (net >= 0 ? 'Lãi: ' : 'Lỗ: ') + money(Math.abs(net));
+      var b = buckets[+t.dataset.i], rect = s.getBoundingClientRect(), k = rect.width / W;
+      var net = nets[+t.dataset.i];
+      tip.innerHTML = single
+        ? '<b>' + b.full + '</b>' + money(net) + '<br>' + b.n + ' lần'
+        : '<b>' + b.full + '</b>Vào: ' + money(b.thu) + '<br>Ra: ' + money(b.chi) + '<br>' + (net >= 0 ? 'Lãi: ' : 'Lỗ: ') + money(Math.abs(net));
       var cx = (L + step * (+t.dataset.i) + step / 2) * k;
       tip.style.left = Math.min(Math.max(cx, 70), rect.width - 70) + 'px';
       tip.style.top = (Math.min(y(net), y0) * k - 6) + 'px';
@@ -320,7 +375,7 @@
     [].forEach.call(this.children, function (c) { c.classList.toggle('on', c === b); });
     $('tab-add').classList.toggle('hide', tab !== 'add');
     $('tab-report').classList.toggle('hide', tab !== 'report');
-    if (tab === 'report') { anchor = new Date(); renderReport(); }
+    if (tab === 'report') { anchor = new Date(); catFilter = null; renderReport(); }
     window.scrollTo(0, 0);
   });
 
