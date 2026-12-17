@@ -343,6 +343,11 @@
     $('setTitle').textContent = connected ? 'Cài đặt' : 'Kết nối dữ liệu';
     $('closeSettings').classList.toggle('hide', !cfg);
     $('demoBtn').classList.toggle('hide', !!connected);
+    $('booksBox').classList.toggle('hide', !(connected && cfg.owner));
+    if (connected && cfg.owner) loadBooks();
+    else if (connected && cfg.owner === undefined) { // bản cũ chưa biết mình là chủ hay không
+      api({ a: 'ping' }).then(function (j) { cfg.owner = !!j.owner; save(LS.cfg, cfg); if (cfg.owner) { $('booksBox').classList.remove('hide'); loadBooks(); } }).catch(function () {});
+    }
     $('settings').classList.add('show');
   }
   $('openSettings').onclick = openSettings;
@@ -364,7 +369,8 @@
     $('cErr').textContent = 'Đang kết nối…'; $('cSave').disabled = $('cPaste').disabled = true;
     var wasDemo = cfg && cfg.demo, old = cfg;
     cfg = { url: url, key: key };
-    api({ a: 'ping' }).then(function () {
+    api({ a: 'ping' }).then(function (j) {
+      cfg.owner = !!j.owner;
       if (wasDemo || (old && old.url !== url)) { rows = []; pend = { add: [], del: [] }; } // đổi kho dữ liệu → bỏ dữ liệu cũ trên máy
       save(LS.cfg, cfg); persist();
       $('settings').classList.remove('show'); $('cSave').disabled = $('cPaste').disabled = false;
@@ -401,9 +407,44 @@
   function copyText(text, msg) {
     (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { toast(msg); }, function () { prompt('Copy nội dung này:', text); });
   }
-  $('copyCode').onclick = function () {
-    copyText(location.origin + location.pathname + '#c=' + encodeURIComponent(cfg.url + '#' + cfg.key), 'Đã copy link kết nối');
+  function linkFor(key) { return location.origin + location.pathname + '#c=' + encodeURIComponent(cfg.url + '#' + key); }
+  $('copyCode').onclick = function () { copyText(linkFor(cfg.key), 'Đã copy link kết nối'); };
+
+  /* ----- Sổ cho người khác (chỉ chủ thấy) ----- */
+  var books = [];
+  function renderBooks() {
+    $('bList').innerHTML = books.map(function (b) {
+      var d = new Date(b.created);
+      return '<div class="book"><div class="n">' + esc(b.name) + '<small>Tạo ' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() + '</small></div>' +
+        '<button data-copy="' + esc(b.key) + '">Copy link</button><button class="rm" data-rm="' + esc(b.key) + '">Thu hồi</button></div>';
+    }).join('');
+  }
+  function loadBooks() {
+    api({ a: 'books' }).then(function (j) { books = j.books; renderBooks(); }).catch(function (e) { $('bList').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+  }
+  $('bCreate').onclick = function () {
+    var name = $('bName').value.trim();
+    if (!name) { $('bName').focus(); return; }
+    var btn = this; btn.disabled = true; btn.textContent = 'Đang tạo…';
+    api({ a: 'newbook', name: name }).then(function (j) {
+      btn.disabled = false; btn.textContent = 'Tạo sổ'; $('bName').value = '';
+      books.push({ key: j.book.key, name: j.book.name, created: Date.now() }); renderBooks();
+      toast('Đã tạo sổ cho ' + j.book.name + '. Bấm “Copy link” để gửi cho họ.');
+    }).catch(function (e) {
+      btn.disabled = false; btn.textContent = 'Tạo sổ';
+      toast(/Lệnh không hợp lệ/.test(e.message) ? 'Cần cập nhật Code.gs trên Google trước (xem hướng dẫn).' : 'Không tạo được: ' + e.message);
+    });
   };
+  $('bList').addEventListener('click', function (e) {
+    var c = e.target.closest('[data-copy]'), r = e.target.closest('[data-rm]');
+    if (c) copyText(linkFor(c.dataset.copy), 'Đã copy link kết nối');
+    if (r) {
+      var b = books.filter(function (x) { return x.key === r.dataset.rm; })[0];
+      if (!b || !confirm('Thu hồi sổ của "' + b.name + '"? Link cũ sẽ không dùng được nữa. Dữ liệu vẫn còn trong Google Drive của bạn.')) return;
+      api({ a: 'delbook', key: b.key }).then(function () { books = books.filter(function (x) { return x !== b; }); renderBooks(); toast('Đã thu hồi sổ của ' + b.name); })
+        .catch(function (e) { toast('Không thu hồi được: ' + e.message); });
+    }
+  });
 
   $('exportCsv').onclick = function () {
     var lines = [['Ngày', 'Giờ', 'Lý do', 'Số tiền', 'Nhóm', 'Loại']];
