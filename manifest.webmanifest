@@ -1,6 +1,6 @@
 {
-  "name": "Sổ Thu Chi",
-  "short_name": "Thu Chi",
+  "name": "Income Mate",
+  "short_name": "Income Mate",
   "description": "Ghi tiền vào, tiền ra; xem lãi lỗ theo tháng, quý, năm",
   "lang": "vi",
   "start_url": "./",
