@@ -132,15 +132,6 @@ nav.tabs button.on { color: var(--accent); }
 .connok span { font-size: 22px; }
 .connok b { display: block; }
 .connok small { display: block; color: var(--ink-2); font-size: 12px; }
-.newbook { display: flex; gap: 8px; margin-top: 10px; }
-.newbook input { flex: 1; min-width: 0; }
-.newbook button { border: 0; border-radius: 12px; padding: 0 16px; background: var(--accent); color: var(--accent-ink); font-weight: 650; cursor: pointer; }
-.newbook button:disabled { opacity: .5; }
-.book { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); margin-top: 8px; }
-.book .n { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.book .n small { display: block; font-weight: 400; color: var(--ink-2); font-size: 12px; }
-.book button { border: 0; border-radius: 10px; padding: 7px 10px; background: var(--soft); cursor: pointer; font-size: 13px; }
-.book button.rm { color: var(--chi-ink); }
 </style>
 </head>
 <body>
@@ -199,10 +190,6 @@ nav.tabs button.on { color: var(--accent); }
       <div class="legend"><span><i style="background:var(--pos)"></i>Lãi</span><span><i style="background:var(--neg)"></i>Lỗ</span><span id="cUnit"></span></div>
       <div class="chart" id="chart"><div class="tip" id="tip"></div></div>
     </div>
-    <div class="card" id="catsCard">
-      <div class="hero-label" style="margin-bottom:6px">Tiền ra theo nhóm</div>
-      <div id="cats"></div>
-    </div>
     <h2>Chi tiết</h2>
     <div class="list" id="detail"></div>
   </section>
@@ -220,16 +207,16 @@ nav.tabs button.on { color: var(--accent); }
   <div class="panel">
     <h3 id="setTitle">Kết nối dữ liệu</h3>
     <div id="connStatus" class="hide">
-      <div class="connok"><span>✅</span><div><b>Đã kết nối</b><small>Địa chỉ và mã bí mật được giấu để không bị lộ.</small></div></div>
+      <div class="connok"><span>✅</span><div><b>Đã kết nối</b><small>Địa chỉ và secret key được giấu để không bị lộ.</small></div></div>
       <button class="btn ghost" id="changeConn">Đổi kết nối khác</button>
     </div>
     <div id="connectForm">
       <div class="muted small" id="setIntro">Copy <b>link kết nối</b> từ máy đã kết nối (⚙ → Copy link kết nối), rồi bấm nút dưới đây.</div>
       <button class="btn" id="cPaste">📋 Dán link kết nối</button>
       <div class="muted small" style="margin-top:16px">Hoặc nhập tay:</div>
-      <label for="cUrl">Địa chỉ Web app, hoặc link / mã kết nối</label>
+      <label for="cUrl">Web app URL</label>
       <input id="cUrl" type="password" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
-      <label for="cKey">Mã bí mật</label>
+      <label for="cKey">Secret key</label>
       <input id="cKey" type="password" placeholder="VD: K7Q2MX4PAB" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="off">
       <div class="err" id="cErr"></div>
       <button class="btn ghost" id="cSave">Kết nối</button>
@@ -240,13 +227,6 @@ nav.tabs button.on { color: var(--accent); }
       <div class="muted small">Copy <b>link kết nối</b> rồi gửi cho chính mình (Zalo “Cloud của tôi”, Ghi chú…). Trên máy kia: copy link đó, mở app, bấm <b>📋 Dán link kết nối</b>. Trên máy tính, bấm vào link là tự kết nối.</div>
       <button class="btn ghost" id="copyCode">Copy link kết nối</button>
       <button class="btn ghost" id="exportCsv">Xuất file Excel (CSV)</button>
-      <div id="booksBox" class="hide">
-        <label for="bName">Tạo sổ cho người khác</label>
-        <div class="muted small">Mỗi người một sổ riêng, không ai thấy sổ của ai. Gõ tên, bấm <b>Tạo sổ</b>, rồi gửi link cho người đó. Người đó cài app, copy link và bấm <b>📋 Dán link kết nối</b> là xong.</div>
-        <div class="newbook"><input id="bName" placeholder="Tên người dùng, VD: Lan" maxlength="40"><button id="bCreate">Tạo sổ</button></div>
-        <div id="bList"></div>
-      </div>
-      <div id="booksOld" class="hide muted small" style="margin-top:14px">💡 Muốn tạo sổ cho người khác? Cần cập nhật <b>Code.gs</b> trên Google lên bản mới (xem mục “Thêm người dùng mới” trong hướng dẫn).</div>
     </div>
     <button class="btn ghost" id="demoBtn">Dùng thử (dữ liệu chỉ lưu trên máy này)</button>
     <button class="btn ghost" id="closeSettings">Đóng</button>

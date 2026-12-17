@@ -1,5 +1,5 @@
 /* Cho app mở được cả khi không có mạng. Đổi VERSION mỗi lần cập nhật app. */
-const VERSION = 'thuchi-v11';
+const VERSION = 'thuchi-v14';
 const FILES = ['./', 'index.html', 'app.js', 'parse.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
