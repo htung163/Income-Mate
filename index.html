@@ -206,18 +206,20 @@ nav.tabs button.on { color: var(--accent); }
 <div class="sheet" id="settings">
   <div class="panel">
     <h3 id="setTitle">Kết nối dữ liệu</h3>
-    <div class="muted small" id="setIntro">Dán <b>địa chỉ</b> và <b>mã bí mật</b> lấy từ bước cài đặt trên Google (xem file hướng dẫn). Hoặc dán cả <b>mã kết nối</b> vào ô đầu tiên.</div>
-    <label for="cUrl">Địa chỉ (Web app URL) hoặc mã kết nối</label>
+    <div class="muted small" id="setIntro">Copy <b>link kết nối</b> từ máy đã kết nối (⚙ → Copy link kết nối), rồi bấm nút dưới đây.</div>
+    <button class="btn" id="cPaste">📋 Dán link kết nối</button>
+    <div class="muted small" style="margin-top:16px">Hoặc nhập tay:</div>
+    <label for="cUrl">Địa chỉ Web app, hoặc link / mã kết nối</label>
     <input id="cUrl" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" autocorrect="off" spellcheck="false">
     <label for="cKey">Mã bí mật</label>
     <input id="cKey" placeholder="VD: K7Q2MX4PAB" autocapitalize="characters" autocorrect="off" spellcheck="false">
     <div class="err" id="cErr"></div>
-    <button class="btn" id="cSave">Kết nối</button>
+    <button class="btn ghost" id="cSave">Kết nối</button>
 
     <div id="connectedBox" class="hide">
       <label>Dùng trên máy khác (iPhone ↔ máy tính)</label>
-      <div class="muted small">Bấm nút dưới để copy <b>mã kết nối</b>, gửi cho chính mình (Zalo “Cloud của tôi”, Ghi chú…), rồi dán vào app trên máy kia.</div>
-      <button class="btn ghost" id="copyCode">Copy mã kết nối</button>
+      <div class="muted small">Copy <b>link kết nối</b> rồi gửi cho chính mình (Zalo “Cloud của tôi”, Ghi chú…). Trên máy kia: copy link đó, mở app, bấm <b>📋 Dán link kết nối</b>. Trên máy tính, bấm vào link là tự kết nối.</div>
+      <button class="btn ghost" id="copyCode">Copy link kết nối</button>
       <button class="btn ghost" id="exportCsv">Xuất file Excel (CSV)</button>
     </div>
     <button class="btn ghost" id="demoBtn">Dùng thử (dữ liệu chỉ lưu trên máy này)</button>

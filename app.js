@@ -349,26 +349,46 @@
   $('closeSettings').onclick = function () { $('settings').classList.remove('show'); };
   $('sync').onclick = function () { if (!cfg) openSettings(); else sync(); };
 
-  $('cSave').onclick = function () {
-    var url = $('cUrl').value.trim(), key = $('cKey').value.trim().toUpperCase();
-    var m = url.match(/^(https:\/\/script\.google\.com\/[^#\s]+\/exec)#([A-Z0-9]+)$/i); // mã kết nối = URL#MÃ
-    if (m) { url = m[1]; key = m[2].toUpperCase(); }
+  // Đọc "mã kết nối" (URL#MÃ) hoặc "link kết nối" (…#c=URL%23MÃ)
+  function parseCode(text) {
+    text = String(text || '').trim();
+    var c = text.match(/[#&?]c=([^&\s]+)/);
+    if (c) { try { text = decodeURIComponent(c[1]); } catch (e) { /* bỏ qua */ } }
+    var m = text.match(/(https:\/\/script\.google\.com\/[^#\s]+\/exec)#([A-Z0-9]+)/i);
+    return m ? { url: m[1], key: m[2].toUpperCase() } : null;
+  }
+
+  function connect(url, key) {
     if (!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(url)) { $('cErr').textContent = 'Địa chỉ phải bắt đầu bằng https://script.google.com/…'; return; }
     if (!key) { $('cErr').textContent = 'Thiếu mã bí mật.'; return; }
-    $('cErr').textContent = 'Đang kiểm tra…'; this.disabled = true;
-    var btn = this, wasDemo = cfg && cfg.demo, old = cfg;
+    $('cErr').textContent = 'Đang kết nối…'; $('cSave').disabled = $('cPaste').disabled = true;
+    var wasDemo = cfg && cfg.demo, old = cfg;
     cfg = { url: url, key: key };
     api({ a: 'ping' }).then(function () {
-      if (wasDemo || (old && old.url !== url)) { // đổi kho dữ liệu → bỏ dữ liệu cũ trên máy
-        rows = []; pend = { add: [], del: [] };
-      }
+      if (wasDemo || (old && old.url !== url)) { rows = []; pend = { add: [], del: [] }; } // đổi kho dữ liệu → bỏ dữ liệu cũ trên máy
       save(LS.cfg, cfg); persist();
-      $('settings').classList.remove('show'); btn.disabled = false;
+      $('settings').classList.remove('show'); $('cSave').disabled = $('cPaste').disabled = false;
       toast('Đã kết nối. Đang tải dữ liệu…'); sync();
     }).catch(function (e) {
-      cfg = old; btn.disabled = false;
-      $('cErr').textContent = 'Không kết nối được: ' + e.message;
+      cfg = old; $('cSave').disabled = $('cPaste').disabled = false;
+      $('settings').classList.add('show');
+      $('cErr').textContent = 'Không kết nối được: ' + (/fetch|network|load/i.test(e.message) ? 'kiểm tra mạng, hoặc địa chỉ Web app chưa đúng / chưa để "Bất kỳ ai".' : e.message);
     });
+  }
+
+  $('cSave').onclick = function () {
+    var c = parseCode($('cUrl').value);
+    if (c) connect(c.url, c.key); else connect($('cUrl').value.trim(), $('cKey').value.trim().toUpperCase());
+  };
+
+  // Một chạm: đọc mã/link đã copy rồi kết nối luôn
+  $('cPaste').onclick = function () {
+    if (!navigator.clipboard || !navigator.clipboard.readText) { $('cErr').textContent = 'Máy này không cho đọc bộ nhớ tạm. Hãy dán vào ô bên dưới.'; return; }
+    navigator.clipboard.readText().then(function (t) {
+      var c = parseCode(t);
+      if (c) connect(c.url, c.key);
+      else $('cErr').textContent = 'Chưa thấy mã kết nối trong bộ nhớ tạm. Hãy copy mã hoặc link kết nối trước.';
+    }, function () { $('cErr').textContent = 'Chưa được phép đọc bộ nhớ tạm. Hãy dán vào ô bên dưới.'; });
   };
 
   $('demoBtn').onclick = function () {
@@ -378,9 +398,11 @@
     toast('Đang dùng thử với dữ liệu mẫu. Vào ⚙ để kết nối thật.');
   };
 
+  function copyText(text, msg) {
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { toast(msg); }, function () { prompt('Copy nội dung này:', text); });
+  }
   $('copyCode').onclick = function () {
-    var code = cfg.url + '#' + cfg.key;
-    (navigator.clipboard ? navigator.clipboard.writeText(code) : Promise.reject()).then(function () { toast('Đã copy mã kết nối'); }, function () { prompt('Copy mã này:', code); });
+    copyText(location.origin + location.pathname + '#c=' + encodeURIComponent(cfg.url + '#' + cfg.key), 'Đã copy link kết nối');
   };
 
   $('exportCsv').onclick = function () {
@@ -425,5 +447,10 @@
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 
   updatePreview(); syncLabel(); render();
+  var fromLink = parseCode(location.hash);
+  if (fromLink) {
+    history.replaceState(null, '', location.pathname); // xóa mã khỏi thanh địa chỉ
+    if (!cfg || cfg.demo || cfg.url !== fromLink.url || cfg.key !== fromLink.key) { openSettings(); connect(fromLink.url, fromLink.key); return; }
+  }
   if (!cfg) openSettings(); else sync();
 })();
