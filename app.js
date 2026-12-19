@@ -11,7 +11,8 @@
 
   var cfg = load(LS.cfg, null);              // {url, key} | {demo:true}
   var rows = load(LS.rows, []);              // [{id, ts, note, amount, cat}]
-  var pend = load(LS.pend, { add: [], del: [] });
+  var pend = load(LS.pend, { add: [], del: [], upd: [] });
+  if (!pend.upd) pend.upd = [];
   function persist() { save(LS.rows, rows); save(LS.pend, pend); }
 
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
@@ -64,17 +65,20 @@
     if (syncing) { again = true; return Promise.resolve(); } // đang gửi dở → gửi tiếp ngay sau đó
     if (!navigator.onLine) { syncLabel(); return Promise.resolve(); }
     syncing = true; setSync('wait', 'Đang đồng bộ…');
-    var adds = pend.add.slice(), dels = pend.del.slice();
+    var adds = pend.add.slice(), dels = pend.del.slice(), upds = pend.upd.slice();
     inflight = {}; adds.forEach(function (x) { inflight[x.id] = 1; });
     var p = Promise.resolve();
     if (adds.length) p = p.then(function () { return api({ a: 'add', entries: adds }); })
       .then(function () { var ids = {}; adds.forEach(function (x) { ids[x.id] = 1; }); pend.add = pend.add.filter(function (x) { return !ids[x.id]; }); persist(); });
+    if (upds.length) p = p.then(function () { return api({ a: 'upd', entries: upds }); })
+      .then(function () { pend.upd = pend.upd.filter(function (x) { return upds.indexOf(x) < 0; }); persist(); });
     if (dels.length) p = p.then(function () { return api({ a: 'del', ids: dels }); })
       .then(function () { pend.del = pend.del.filter(function (id) { return dels.indexOf(id) < 0; }); persist(); });
     return p.then(function () { return api({ a: 'list' }); })
       .then(function (j) {
         var gone = {}; pend.del.forEach(function (id) { gone[id] = 1; });
-        var server = j.rows.filter(function (x) { return !gone[x.id]; });
+        var edited = {}; pend.upd.forEach(function (x) { edited[x.id] = x; });
+        var server = j.rows.filter(function (x) { return !gone[x.id]; }).map(function (x) { return edited[x.id] || x; });
         var have = {}; server.forEach(function (x) { have[x.id] = 1; });
         rows = server.concat(pend.add.filter(function (x) { return !have[x.id]; }));
         persist(); syncing = false; syncLabel(); render();
@@ -98,6 +102,60 @@
     if ((!wasPending || inflight[id]) && cfg && !cfg.demo) pend.del.push(id); // đang gửi dở thì cũng phải xóa trên máy chủ
     persist(); render(); syncLabel(); sync();
   }
+
+  function updateEntry(x) {
+    rows = rows.map(function (r) { return r.id === x.id ? x : r; });
+    var inAdd = false;
+    pend.add = pend.add.map(function (r) { if (r.id === x.id) { inAdd = true; return x; } return r; });
+    if (cfg && !cfg.demo && (!inAdd || inflight[x.id])) {
+      pend.upd = pend.upd.filter(function (r) { return r.id !== x.id; }); pend.upd.push(x);
+    }
+    persist(); render(); syncLabel(); sync();
+  }
+
+  /* ---------------- Sửa một khoản ---------------- */
+  var editing = null, editMode = 'chi';
+  function setEditMode(m) {
+    editMode = m;
+    [].forEach.call($('eType').children, function (c) { c.classList.toggle('on', c.dataset.v === m); });
+    var cats = P.CATEGORIES[m].slice(), cur = $('eCat').value || (editing && editing.cat);
+    if (cur && cats.indexOf(cur) < 0) cats.unshift(cur);
+    $('eCat').innerHTML = cats.map(function (c) { return '<option' + (c === cur ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('');
+  }
+  function openEdit(x) {
+    editing = x;
+    var d = new Date(x.ts);
+    $('eAmount').value = NF.format(Math.abs(x.amount));
+    $('eNote').value = x.note;
+    $('eCat').value = ''; $('eCat').innerHTML = '<option>' + esc(x.cat) + '</option>';
+    $('eDate').value = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + hhmm(d);
+    $('eErr').textContent = '';
+    setEditMode(x.amount > 0 ? 'thu' : 'chi');
+    $('edit').classList.add('show');
+  }
+  function closeEdit() { $('edit').classList.remove('show'); editing = null; }
+  $('eType').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) setEditMode(b.dataset.v); });
+  $('eCancel').onclick = closeEdit;
+  $('edit').addEventListener('click', function (e) { if (e.target === this) closeEdit(); });
+  $('eNewCat').onclick = function () {
+    var n = prompt('Tên nhóm mới:'); if (!n || !n.trim()) return;
+    n = n.trim(); var o = document.createElement('option'); o.textContent = n; $('eCat').appendChild(o); $('eCat').value = n;
+  };
+  $('eDelete').onclick = function () {
+    if (!editing) return;
+    if (confirm('Xóa khoản "' + editing.note + '" ' + money(editing.amount, true) + '?')) { removeEntry(editing.id); closeEdit(); }
+  };
+  $('eSave').onclick = function () {
+    if (!editing) return;
+    var pa = P.parseEntry($('eAmount').value + ' x', 'chi');
+    if (!pa.ok) { $('eErr').textContent = 'Số tiền không hợp lệ. VD: 45000, 45k, 1,2tr'; return; }
+    var d = new Date($('eDate').value);
+    if (isNaN(d)) { $('eErr').textContent = 'Ngày giờ không hợp lệ.'; return; }
+    var amt = Math.abs(pa.amount);
+    var x = { id: editing.id, ts: d.getTime(), note: $('eNote').value.trim() || $('eCat').value, amount: editMode === 'thu' ? amt : -amt, cat: $('eCat').value || 'Khác' };
+    updateEntry(x); closeEdit();
+    toast('Đã sửa ' + money(x.amount, true) + ' · ' + x.note);
+  };
 
   /* ---------------- Tab Nhập ---------------- */
   var mode = 'chi', parsed = null, catOverride = null, dateOverride = null;
@@ -188,7 +246,7 @@
         cur = k;
         html += '<div class="day"><span>' + dayLabel(d) + '</span><span>' + money(groups[k], true) + '</span></div>';
       }
-      html += '<div class="row' + (pendIds[x.id] ? ' pending' : '') + '"><div class="txt"><div class="note">' + esc(x.note) + '</div>' +
+      html += '<div class="row' + (pendIds[x.id] ? ' pending' : '') + '" data-edit="' + esc(x.id) + '"><div class="txt"><div class="note">' + esc(x.note) + '</div>' +
         '<div class="meta">' + esc(x.cat) + ' · ' + hhmm(d) + '</div></div>' +
         '<div class="amt ' + (x.amount > 0 ? 'pos' : 'neg') + '">' + money(x.amount, true) + '</div>' +
         '<button class="del" data-id="' + esc(x.id) + '" aria-label="Xóa">×</button></div>';
@@ -197,6 +255,12 @@
   }
 
   document.addEventListener('click', function (e) {
+    var r = e.target.closest('.row[data-edit]');
+    if (r && !e.target.closest('.del')) {
+      var it = rows.filter(function (x) { return x.id === r.dataset.edit; })[0];
+      if (it) openEdit(it);
+      return;
+    }
     var b = e.target.closest('.del'); if (!b) return;
     var x = rows.filter(function (r) { return r.id === b.dataset.id; })[0]; if (!x) return;
     if (confirm('Xóa khoản "' + x.note + '" ' + money(x.amount, true) + '?')) removeEntry(x.id);
@@ -360,7 +424,7 @@
     var wasDemo = cfg && cfg.demo, old = cfg;
     cfg = { url: url, key: key };
     api({ a: 'ping' }).then(function () {
-      if (wasDemo || (old && old.url !== url)) { rows = []; pend = { add: [], del: [] }; } // đổi kho dữ liệu → bỏ dữ liệu cũ trên máy
+      if (wasDemo || (old && old.url !== url)) { rows = []; pend = { add: [], del: [], upd: [] }; } // đổi kho dữ liệu → bỏ dữ liệu cũ trên máy
       save(LS.cfg, cfg); persist();
       $('settings').classList.remove('show'); $('cSave').disabled = $('cPaste').disabled = false;
       toast('Đã kết nối. Đang tải dữ liệu…'); sync();

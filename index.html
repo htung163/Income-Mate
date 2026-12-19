@@ -130,6 +130,14 @@ nav.tabs button.on { color: var(--accent); }
 .btn.ghost { background: var(--soft); color: var(--ink); }
 .err { color: var(--chi-ink); font-size: 14px; margin-top: 8px; min-height: 1em; }
 .hide { display: none !important; }
+.row[data-edit] { cursor: pointer; }
+.row[data-edit]:hover { background: var(--soft); }
+.newbook { display: flex; gap: 8px; }
+.newbook button { border: 0; border-radius: 12px; padding: 0 14px; background: var(--soft); color: var(--ink); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.esel { flex: 1; min-width: 0; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); font-size: 16px; }
+.ebtns { display: flex; gap: 10px; }
+.ebtns .btn { flex: 1; }
+.btn.danger { color: var(--chi-ink); }
 .connok { display: flex; gap: 12px; align-items: center; margin-top: 12px; padding: 12px 14px; background: var(--soft); border-radius: 14px; }
 .connok span { font-size: 22px; }
 .connok b { display: block; }
@@ -232,6 +240,28 @@ nav.tabs button.on { color: var(--accent); }
     </div>
     <button class="btn ghost" id="demoBtn">Dùng thử (dữ liệu chỉ lưu trên máy này)</button>
     <button class="btn ghost" id="closeSettings">Đóng</button>
+  </div>
+</div>
+
+<!-- ============ SỬA MỘT KHOẢN ============ -->
+<div class="sheet" id="edit">
+  <div class="panel">
+    <h3>Sửa khoản</h3>
+    <div class="seg type" id="eType" style="margin-top:12px">
+      <button data-v="chi">− Tiền ra</button>
+      <button data-v="thu">+ Tiền vào</button>
+    </div>
+    <label for="eAmount">Số tiền</label>
+    <input id="eAmount" inputmode="decimal" autocomplete="off" placeholder="VD: 45000, 45k, 1,2tr">
+    <label for="eNote">Lý do</label>
+    <input id="eNote" autocomplete="off" maxlength="200">
+    <label for="eCat">Nhóm</label>
+    <div class="newbook"><select id="eCat" class="esel"></select><button id="eNewCat" type="button">+ Nhóm mới</button></div>
+    <label for="eDate">Ngày giờ</label>
+    <input id="eDate" type="datetime-local">
+    <div class="err" id="eErr"></div>
+    <button class="btn" id="eSave">Lưu thay đổi</button>
+    <div class="ebtns"><button class="btn ghost" id="eCancel">Hủy</button><button class="btn ghost danger" id="eDelete">Xóa khoản này</button></div>
   </div>
 </div>
 
