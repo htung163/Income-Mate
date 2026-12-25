@@ -63,11 +63,36 @@ header h1 { font-size: 22px; margin: 0; flex: 1; letter-spacing: -.01em; }
 .entry button { border: 0; background: var(--accent); color: var(--accent-ink); font-weight: 650; padding: 0 20px; border-radius: 14px; cursor: pointer; }
 .entry button:disabled { opacity: .4; cursor: default; }
 .preview { min-height: 24px; margin-top: 10px; font-size: 14px; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.chip { display: inline-flex; align-items: center; gap: 4px; background: var(--soft); border-radius: 999px; padding: 3px 10px; font-size: 13px; color: var(--ink); border: 0; cursor: pointer; }
+.preview:empty { display: none; }
+.chip { display: inline-flex; align-items: center; gap: 3px; background: var(--soft); border-radius: 999px; padding: 6px 10px; font-size: 13px; color: var(--ink); border: 0; cursor: pointer; }
 .chip select, .chip input { border: 0; background: transparent; font-size: 13px; padding: 0; outline: none; }
 .chip strong { font-weight: 650; }
-.hints { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
-.hints .chip { color: var(--ink-2); }
+/* Ô số tiền / nhóm / ngày giờ: hiện chữ gọn, chạm vào thì mở bảng chọn của máy.
+   Vùng chạm cao hơn ô nhìn thấy 6px mỗi phía cho dễ chạm bằng ngón tay. */
+.chip.pick { position: relative; }
+.chip.pick::after { content: "▾"; font-size: 10px; color: var(--ink-2); }
+.chip.pick select, .chip.pick input { position: absolute; left: 0; top: -6px; width: 100%; height: calc(100% + 12px); opacity: 0; cursor: pointer; font-size: 16px; }
+button.chip.pick::before { content: ""; position: absolute; left: 0; right: 0; top: -6px; bottom: -6px; }
+
+/* Gợi ý: lý do hay dùng, số tiền hay dùng, chọn 45k / 450k / 4,5tr */
+.sugg { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+.sugg:empty { display: none; }
+.slabel { font-size: 12px; color: var(--ink-2); margin-right: 2px; }
+.sg { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; border: 0; background: var(--soft); color: var(--ink); border-radius: 999px; padding: 8px 13px; font-size: 14px; line-height: 1.2; cursor: pointer; transition: background .15s, transform .1s; }
+.sg:active { transform: scale(.95); }
+.sg .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
+.sg .a { color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sg.thu .a { color: var(--thu-ink); }
+.sg.amt { background: var(--card); box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sg.amt.on { box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent); }
+/* Chỉ đổi màu khi rê chuột (máy tính); iPhone không có chuột, nếu để thì màu bị "dính" sau khi chạm */
+@media (hover: hover) {
+  .sg:hover { background: var(--line); }
+  .sg.amt:hover { background: var(--soft); }
+  .row .del:hover, .row[data-edit]:hover { background: var(--soft); }
+  .period button:hover { background: var(--line); }
+}
+.panel .sugg { margin-top: 8px; }
 
 h2 { font-size: 15px; margin: 22px 4px 8px; color: var(--ink-2); font-weight: 600; }
 .list { background: var(--card); border-radius: 18px; box-shadow: 0 0 0 1px var(--ring); overflow: hidden; }
@@ -79,14 +104,12 @@ h2 { font-size: 15px; margin: 22px 4px 8px; color: var(--ink-2); font-weight: 60
 .row .meta { font-size: 12px; color: var(--ink-2); }
 .row .amt { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .row .del { border: 0; background: none; color: var(--ink-2); width: 34px; height: 34px; border-radius: 10px; cursor: pointer; font-size: 18px; }
-.row .del:hover { background: var(--soft); }
 .row.pending .meta::after { content: " · chờ gửi"; color: #b07800; }
 .empty { padding: 26px 16px; text-align: center; color: var(--ink-2); font-size: 14px; }
 
 .period { display: flex; align-items: center; gap: 8px; margin: 12px 0 4px; }
 .period .lbl { flex: 1; text-align: center; font-weight: 650; font-size: 18px; }
 .period button { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--soft); color: var(--ink); cursor: pointer; display: grid; place-items: center; padding: 0; transition: background .15s, transform .1s; }
-.period button:hover { background: var(--line); }
 .period button:active { transform: scale(.92); }
 .tiles { display: grid; grid-template-columns: 1fr; gap: 8px; margin: 12px 0 14px; }
 .tile { background: var(--card); border-radius: 14px; padding: 10px 12px; box-shadow: 0 0 0 1px var(--ring); min-width: 0; }
@@ -131,7 +154,6 @@ nav.tabs button.on { color: var(--accent); }
 .err { color: var(--chi-ink); font-size: 14px; margin-top: 8px; min-height: 1em; }
 .hide { display: none !important; }
 .row[data-edit] { cursor: pointer; }
-.row[data-edit]:hover { background: var(--soft); }
 .newbook { display: flex; gap: 8px; }
 .newbook button { border: 0; border-radius: 12px; padding: 0 14px; background: var(--soft); color: var(--ink); font-weight: 600; cursor: pointer; white-space: nowrap; }
 .esel { flex: 1; min-width: 0; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); font-size: 16px; }
@@ -142,6 +164,21 @@ nav.tabs button.on { color: var(--accent); }
 .connok span { font-size: 22px; }
 .connok b { display: block; }
 .connok small { display: block; color: var(--ink-2); font-size: 12px; }
+
+/* Hàng mức tiền: các nút chia đều bề ngang, luôn nằm trên một hàng */
+.arow { flex-basis: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.arow .sg { justify-content: center; padding: 10px 2px; min-width: 0; }
+.arow .sg .n { max-width: 100%; }
+/* Chọn ngày giờ kiểu 24h: ô ngày (mở lịch của máy) + giờ 00–23 : phút 00–59 */
+.dtrow { display: flex; gap: 8px; align-items: stretch; }
+.dbox { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); font-size: 16px; cursor: pointer; white-space: nowrap; overflow: hidden; }
+.dbox::after { content: "▾"; font-size: 11px; color: var(--ink-2); }
+.panel .dbox input { -webkit-appearance: none; appearance: none; display: block; position: absolute; inset: 0; width: 100%; height: 100%; min-height: 100%; opacity: 0; padding: 0; border: 0; cursor: pointer; }
+.tm { display: flex; align-items: center; gap: 4px; }
+.tm select { -webkit-appearance: none; appearance: none; min-width: 56px; padding: 12px 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); font-size: 16px; font-variant-numeric: tabular-nums; text-align: center; text-align-last: center; cursor: pointer; }
+.tm b { font-weight: 650; }
+.qday { margin-top: 12px; }
+.qday + .dtrow { margin-top: 12px; }
 </style>
 </head>
 <body>
@@ -168,11 +205,11 @@ nav.tabs button.on { color: var(--accent); }
         <button data-v="thu">+ Tiền vào</button>
       </div>
       <form class="entry" id="form" autocomplete="off">
-        <input id="text" enterkeyhint="done" placeholder="45k ăn sáng" aria-label="Số tiền và lý do">
+        <input id="text" enterkeyhint="done" placeholder="45k ăn sáng" aria-label="Số tiền và lý do" spellcheck="false">
         <button id="save" disabled>Lưu</button>
       </form>
       <div class="preview" id="preview"></div>
-      <div class="hints" id="hints"></div>
+      <div class="sugg" id="sugg"></div>
     </div>
 
     <h2>Gần đây</h2>
@@ -252,20 +289,42 @@ nav.tabs button.on { color: var(--accent); }
       <button data-v="thu">+ Tiền vào</button>
     </div>
     <label for="eAmount">Số tiền</label>
-    <input id="eAmount" inputmode="decimal" autocomplete="off" placeholder="VD: 45000, 45k, 1,2tr">
+    <input id="eAmount" inputmode="decimal" autocomplete="off" placeholder="VD: 45000, 45k, 1tr2">
+    <div class="sugg" id="eSugg"></div>
     <label for="eNote">Lý do</label>
     <input id="eNote" autocomplete="off" maxlength="200">
     <label for="eCat">Nhóm</label>
     <div class="newbook"><select id="eCat" class="esel"></select><button id="eNewCat" type="button">+ Nhóm mới</button></div>
-    <label for="eDate">Ngày giờ</label>
-    <input id="eDate" type="datetime-local">
+    <label>Ngày giờ</label>
+    <div class="dtrow">
+      <div class="dbox"><span id="eDateTxt"></span><input type="date" id="eDate" aria-label="Chọn ngày"></div>
+      <div class="tm"><select id="eH" aria-label="Giờ"></select><b>:</b><select id="eM" aria-label="Phút"></select></div>
+    </div>
     <div class="err" id="eErr"></div>
     <button class="btn" id="eSave">Lưu thay đổi</button>
     <div class="ebtns"><button class="btn ghost" id="eCancel">Hủy</button><button class="btn ghost danger" id="eDelete">Xóa khoản này</button></div>
   </div>
 </div>
 
-<script src="parse.js"></script>
-<script src="app.js"></script>
+<!-- ============ CHỌN NGÀY GIỜ (24 giờ) ============ -->
+<div class="sheet" id="when">
+  <div class="panel">
+    <h3>Ngày giờ</h3>
+    <div class="seg qday" id="wQuick">
+      <button type="button" data-d="0">Hôm nay</button>
+      <button type="button" data-d="1">Hôm qua</button>
+      <button type="button" data-d="2">Hôm kia</button>
+    </div>
+    <div class="dtrow">
+      <div class="dbox"><span id="wDateTxt"></span><input type="date" id="wDate" aria-label="Chọn ngày"></div>
+      <div class="tm"><select id="wH" aria-label="Giờ"></select><b>:</b><select id="wM" aria-label="Phút"></select></div>
+    </div>
+    <button class="btn" id="wOk">Xong</button>
+  </div>
+</div>
+
+<!-- ?v=… : đổi số này mỗi lần cập nhật để máy không dùng lẫn file cũ -->
+<script src="parse.js?v=18"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>
