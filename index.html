@@ -21,6 +21,7 @@
   --pos: #257de0; --neg: #ec4647;           /* biểu đồ: lãi / lỗ */
   --thu-ink: #006c10; --chi-ink: #c62f30;   /* chữ số tiền */
   --bar: #257de0; --soft: #f0f0ee; --ring: rgba(11,11,11,.08);
+  --ease: cubic-bezier(.32, .72, 0, 1); /* kiểu chuyển động của iPhone: nhanh lúc đầu, dừng êm */
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -41,7 +42,7 @@ header h1 { font-size: 22px; margin: 0; flex: 1; letter-spacing: -.01em; }
 .sync { font-size: 13px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; background: none; border: 0; padding: 6px; cursor: pointer; }
 .sync i { width: 8px; height: 8px; border-radius: 50%; background: var(--axis); display: inline-block; }
 .sync.ok i { background: #0aac23; } .sync.wait i { background: #fbb315; } .sync.err i { background: #dc3c3d; }
-.icon-btn { background: var(--card); border: 1px solid var(--ring); width: 40px; height: 40px; border-radius: 12px; cursor: pointer; display: grid; place-items: center; }
+.icon-btn { background: var(--card); border: 1px solid var(--ring); width: 40px; height: 40px; border-radius: 12px; cursor: pointer; display: grid; place-items: center; transition: transform .12s ease; }
 
 .card { background: var(--card); border-radius: 18px; padding: 16px; box-shadow: 0 0 0 1px var(--ring); margin-bottom: 14px; }
 .muted { color: var(--ink-2); }
@@ -52,19 +53,19 @@ header h1 { font-size: 22px; margin: 0; flex: 1; letter-spacing: -.01em; }
 .pos { color: var(--thu-ink); } .neg { color: var(--chi-ink); }
 
 .seg { display: flex; background: var(--soft); border-radius: 12px; padding: 3px; gap: 3px; }
-.seg button { flex: 1; border: 0; background: none; padding: 8px 6px; border-radius: 9px; cursor: pointer; font-weight: 550; color: var(--ink-2); }
+.seg button { flex: 1; border: 0; background: none; padding: 8px 6px; border-radius: 9px; cursor: pointer; font-weight: 550; color: var(--ink-2); transition: background-color .25s ease, color .25s ease, box-shadow .25s ease, transform .12s ease; }
 .seg button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
 .seg.type button.on[data-v=chi] { color: var(--chi-ink); }
 .seg.type button.on[data-v=thu] { color: var(--thu-ink); }
 
 .entry { display: flex; gap: 8px; margin-top: 12px; }
-.entry input { flex: 1; min-width: 0; font-size: 18px; padding: 13px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); outline: none; }
+.entry input { flex: 1; min-width: 0; font-size: 18px; padding: 13px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); outline: none; transition: border-color .2s ease; }
 .entry input:focus { border-color: var(--accent); }
-.entry button { border: 0; background: var(--accent); color: var(--accent-ink); font-weight: 650; padding: 0 20px; border-radius: 14px; cursor: pointer; }
+.entry button { border: 0; background: var(--accent); color: var(--accent-ink); font-weight: 650; padding: 0 20px; border-radius: 14px; cursor: pointer; transition: opacity .2s ease, transform .12s ease; }
 .entry button:disabled { opacity: .4; cursor: default; }
 .preview { min-height: 24px; margin-top: 10px; font-size: 14px; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .preview:empty { display: none; }
-.chip { display: inline-flex; align-items: center; gap: 3px; background: var(--soft); border-radius: 999px; padding: 6px 10px; font-size: 13px; color: var(--ink); border: 0; cursor: pointer; }
+.chip { display: inline-flex; align-items: center; gap: 3px; background: var(--soft); border-radius: 999px; padding: 6px 10px; font-size: 13px; color: var(--ink); border: 0; cursor: pointer; transition: transform .12s ease; }
 .chip select, .chip input { border: 0; background: transparent; font-size: 13px; padding: 0; outline: none; }
 .chip strong { font-weight: 650; }
 /* Ô số tiền / nhóm / ngày giờ: hiện chữ gọn, chạm vào thì mở bảng chọn của máy.
@@ -85,6 +86,7 @@ button.chip.pick::before { content: ""; position: absolute; left: 0; right: 0; t
 .sg.thu .a { color: var(--thu-ink); }
 .sg.amt { background: var(--card); box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; font-variant-numeric: tabular-nums; }
 .sg.amt.on { box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent); }
+.sg { transition: background .15s, transform .12s ease, box-shadow .2s ease, color .2s ease; }
 /* Chỉ đổi màu khi rê chuột (máy tính); iPhone không có chuột, nếu để thì màu bị "dính" sau khi chạm */
 @media (hover: hover) {
   .sg:hover { background: var(--line); }
@@ -97,13 +99,13 @@ button.chip.pick::before { content: ""; position: absolute; left: 0; right: 0; t
 h2 { font-size: 15px; margin: 22px 4px 8px; color: var(--ink-2); font-weight: 600; }
 .list { background: var(--card); border-radius: 18px; box-shadow: 0 0 0 1px var(--ring); overflow: hidden; }
 .day { display: flex; justify-content: space-between; padding: 10px 16px 6px; font-size: 13px; color: var(--ink-2); background: var(--soft); }
-.row { display: flex; align-items: center; gap: 12px; padding: 11px 8px 11px 16px; border-top: 1px solid var(--line); }
+.row { display: flex; align-items: center; gap: 12px; padding: 11px 8px 11px 16px; border-top: 1px solid var(--line); transition: background-color .2s ease; }
 .day + .row { border-top: 0; }
 .row .txt { flex: 1; min-width: 0; }
 .row .note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row .meta { font-size: 12px; color: var(--ink-2); }
 .row .amt { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.row .del { border: 0; background: none; color: var(--ink-2); width: 34px; height: 34px; border-radius: 10px; cursor: pointer; font-size: 18px; }
+.row .del { border: 0; background: none; color: var(--ink-2); width: 34px; height: 34px; border-radius: 10px; cursor: pointer; font-size: 18px; transition: background-color .15s ease, transform .12s ease; }
 .row.pending .meta::after { content: " · chờ gửi"; color: #b07800; }
 .empty { padding: 26px 16px; text-align: center; color: var(--ink-2); font-size: 14px; }
 
@@ -135,21 +137,27 @@ h2 { font-size: 15px; margin: 22px 4px 8px; color: var(--ink-2); font-weight: 60
 nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--card) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-top: 1px solid var(--line); display: flex; justify-content: center; padding-bottom: env(safe-area-inset-bottom); z-index: 10; }
 nav.tabs button { flex: 1; max-width: 200px; border: 0; background: none; padding: 9px 0 10px; cursor: pointer; color: var(--ink-2); font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 nav.tabs button svg { width: 24px; height: 24px; }
+nav.tabs button { transition: color .2s ease; }
+nav.tabs button svg { transition: transform .25s var(--ease); }
 nav.tabs button.on { color: var(--accent); }
+nav.tabs button:active svg { transform: scale(.88); }
 
-.toast { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #191919; color: #fff; border-radius: 14px; padding: 10px 10px 10px 16px; font-size: 14px; display: none; align-items: center; gap: 12px; z-index: 20; width: max-content; max-width: calc(100vw - 32px); box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+.toast { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translate(-50%, 16px); background: #191919; color: #fff; border-radius: 14px; padding: 10px 10px 10px 16px; font-size: 14px; display: flex; opacity: 0; visibility: hidden; transition: opacity .2s ease, transform .35s var(--ease), visibility 0s linear .35s; align-items: center; gap: 12px; z-index: 20; width: max-content; max-width: calc(100vw - 32px); box-shadow: 0 6px 24px rgba(0,0,0,.25); }
 .toast button { background: none; border: 0; color: #84b9f3; font-weight: 650; cursor: pointer; padding: 4px 6px; }
-.toast.show { display: flex; }
+.toast.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity .2s ease, transform .35s var(--ease), visibility 0s; }
 
-.sheet { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: none; align-items: flex-end; justify-content: center; z-index: 30; }
-.sheet.show { display: flex; }
-.sheet .panel { background: var(--card); width: 100%; max-width: 560px; border-radius: 22px 22px 0 0; padding: 20px 18px calc(24px + env(safe-area-inset-bottom)); max-height: 92vh; overflow: auto; }
-@media (min-width: 600px) { .sheet { align-items: center; } .sheet .panel { border-radius: 22px; } }
+.sheet { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: flex; align-items: flex-end; justify-content: center; z-index: 30;
+  opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility 0s linear .35s; }
+.sheet.show { opacity: 1; visibility: visible; transition: opacity .3s ease, visibility 0s; }
+.sheet .panel { background: var(--card); width: 100%; max-width: 560px; border-radius: 22px 22px 0 0; padding: 20px 18px calc(24px + env(safe-area-inset-bottom)); max-height: 92vh; overflow: auto;
+  transform: translateY(100%); transition: transform .35s var(--ease); }
+.sheet.show .panel { transform: none; }
+@media (min-width: 600px) { .sheet { align-items: center; } .sheet .panel { border-radius: 22px; transform: translateY(14px) scale(.97); } .sheet.show .panel { transform: none; } }
 .panel h3 { margin: 0 0 4px; font-size: 20px; }
 .panel label { display: block; font-size: 13px; color: var(--ink-2); margin: 14px 0 4px; }
 .panel input { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); font-size: 16px; outline: none; }
 .panel input:focus { border-color: var(--accent); }
-.btn { display: block; width: 100%; border: 0; border-radius: 14px; padding: 13px; margin-top: 12px; font-weight: 650; cursor: pointer; background: var(--accent); color: var(--accent-ink); }
+.btn { display: block; width: 100%; border: 0; border-radius: 14px; padding: 13px; margin-top: 12px; font-weight: 650; cursor: pointer; background: var(--accent); color: var(--accent-ink); transition: transform .12s ease, opacity .2s ease; }
 .btn.ghost { background: var(--soft); color: var(--ink); }
 .err { color: var(--chi-ink); font-size: 14px; margin-top: 8px; min-height: 1em; }
 .hide { display: none !important; }
@@ -177,8 +185,29 @@ nav.tabs button.on { color: var(--accent); }
 .tm { display: flex; align-items: center; gap: 4px; }
 .tm select { -webkit-appearance: none; appearance: none; min-width: 56px; padding: 12px 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); font-size: 16px; font-variant-numeric: tabular-nums; text-align: center; text-align-last: center; cursor: pointer; }
 .tm b { font-weight: 650; }
-.qday { margin-top: 12px; }
-.qday + .dtrow { margin-top: 12px; }
+#when .dtrow { margin-top: 12px; }
+
+/* ============ Chuyển động ============ */
+/* Nhấn nút: lún nhẹ */
+.btn:active, .entry button:not(:disabled):active, .icon-btn:active, .chip:active, .seg button:active, .row .del:active { transform: scale(.96); }
+/* Đổi tab Nhập / Báo cáo: hiện dần và trồi lên */
+#tab-add, #tab-report { animation: viewIn .35s var(--ease) backwards; }
+@keyframes viewIn { from { opacity: 0; transform: translateY(10px); } }
+/* Khoản mới thêm: trượt vào và sáng lên một chút; khoản bị xóa: mờ đi */
+.row.new { animation: rowIn .5s var(--ease) backwards; }
+@keyframes rowIn { from { opacity: 0; transform: translateY(-8px); background-color: color-mix(in srgb, var(--accent) 14%, transparent); } }
+.row.out { opacity: 0; transform: translateX(24px); transition: opacity .22s ease, transform .22s ease; }
+/* Hàng mức tiền / gợi ý hiện ra mỗi khi đổi loại gợi ý */
+.sugg.anim > * { animation: fadeIn .25s ease backwards; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } }
+/* Biểu đồ: cột mọc lên từ trục 0 */
+.chart.grow path.up, .chart.grow path.dn { transform-box: fill-box; animation: barGrow .5s var(--ease) backwards; }
+.chart path.up { transform-origin: 50% 100%; } .chart path.dn { transform-origin: 50% 0; }
+@keyframes barGrow { from { transform: scaleY(0); } }
+/* Ai bật "Giảm chuyển động" trong Cài đặt của máy thì tắt hết */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; transition-delay: 0s !important; }
+}
 </style>
 </head>
 <body>
@@ -234,7 +263,7 @@ nav.tabs button.on { color: var(--accent); }
       <div class="tile"><div class="k" id="rNetK">Lãi</div><div class="v" id="rNet"></div></div>
     </div>
     <div class="card">
-      <div class="legend"><span><i style="background:var(--pos)"></i>Lãi</span><span><i style="background:var(--neg)"></i>Lỗ</span><span id="cUnit"></span></div>
+      <div class="legend"><span><i style="background:var(--pos)"></i>Lãi</span><span><i style="background:var(--neg)"></i>Lỗ</span></div>
       <div class="chart" id="chart"><div class="tip" id="tip"></div></div>
     </div>
     <h2>Chi tiết</h2>
@@ -310,11 +339,6 @@ nav.tabs button.on { color: var(--accent); }
 <div class="sheet" id="when">
   <div class="panel">
     <h3>Ngày giờ</h3>
-    <div class="seg qday" id="wQuick">
-      <button type="button" data-d="0">Hôm nay</button>
-      <button type="button" data-d="1">Hôm qua</button>
-      <button type="button" data-d="2">Hôm kia</button>
-    </div>
     <div class="dtrow">
       <div class="dbox"><span id="wDateTxt"></span><input type="date" id="wDate" aria-label="Chọn ngày"></div>
       <div class="tm"><select id="wH" aria-label="Giờ"></select><b>:</b><select id="wM" aria-label="Phút"></select></div>
@@ -324,7 +348,7 @@ nav.tabs button.on { color: var(--accent); }
 </div>
 
 <!-- ?v=… : đổi số này mỗi lần cập nhật để máy không dùng lẫn file cũ -->
-<script src="parse.js?v=18"></script>
-<script src="app.js?v=18"></script>
+<script src="parse.js?v=21"></script>
+<script src="app.js?v=21"></script>
 </body>
 </html>

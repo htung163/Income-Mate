@@ -21,6 +21,21 @@
   /* ---------------- Định dạng ---------------- */
   var NF = new Intl.NumberFormat('vi-VN');
   function money(v, signed) { var s = NF.format(Math.abs(v)) + ' đ'; return signed ? (v > 0 ? '+' : v < 0 ? '−' : '') + s : s; }
+  var calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); // máy bật "Giảm chuyển động"
+  // Số tiền chạy dần từ số cũ sang số mới (0,5 giây); số cuối cùng luôn đúng tuyệt đối
+  function setMoney(el, v, signed) {
+    var from = el._v, t0 = 0;
+    el._v = v; cancelAnimationFrame(el._raf);
+    if (from === undefined || from === v || calm || document.hidden) { el.textContent = money(v, signed); return; }
+    el._raf = requestAnimationFrame(function step(t) {
+      if (!t0) t0 = t;
+      var k = Math.min(1, (t - t0) / 500), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = money(k < 1 ? Math.round(from + (v - from) * e) : v, signed);
+      if (k < 1) el._raf = requestAnimationFrame(step);
+    });
+  }
+  // iPhone: cần dòng này thì hiệu ứng "lún nút" khi chạm (:active) mới chạy
+  document.addEventListener('touchstart', function () {}, { passive: true });
   function short(v) {
     var a = Math.abs(v), s;
     if (a >= 1e9) s = trim(a / 1e9) + ' tỷ';
@@ -239,7 +254,6 @@
   // Khi chưa có lịch sử: những lý do thường tính bằng triệu (để "5 tiền nhà" hiểu là 5tr)
   var GUESS = [['tien nha', 3e6], ['thue nha', 3e6], ['tien phong', 2e6], ['thue phong', 2e6], ['hoc phi', 3e6], ['luong', 10e6], ['thuong', 2e6]];
   // Gợi ý cho người mới (chưa có lịch sử): [lý do, từ giờ, tới giờ]
-  var STARTERS = [['ăn sáng', 5, 10], ['cà phê', 6, 16], ['ăn trưa', 10, 14], ['ăn tối', 16, 22], ['xăng', 0, 24], ['đi chợ', 0, 24], ['grab', 0, 24], ['+lương', 0, 24]];
 
   function nkey(s) { return P.plain(s).replace(/[^a-z0-9]+/g, ' ').trim(); }
   function buildHist() {
@@ -317,7 +331,7 @@
   function renderSugg() {
     SG = [];
     var raw = $('text').value, p = parsed, top = '', bottom = '';
-    if (!raw.trim()) bottom = sgFrequent();
+    if (!raw.trim()) { /* ô trống: không gợi ý gì */ }
     else if (p && p.ok && p.noNote) { top = sgScale(p, raw); bottom = sgReasons(p, raw); }
     else if (p && (p.ok || (p.noAmount && p.note))) {
       var thu = p.ok ? p.amount > 0 : !!p.income, long = nkey(p.note).length >= 2, known = long && findHist(p.note, thu);
@@ -325,29 +339,16 @@
       if (p.ok && p.bare && (p.scaled || !p.sure)) top = sgScale(p, raw);          // "150 tiền nhà": 150k hay 1,5tr? · "5 tiền nhà" → 5tr, cho đổi lại 5k
       else if (known || (!p.ok && long && !bottom)) top = sgAmountOpts(p, raw);    // lý do quen, hoặc chưa gõ số tiền
     }
-    $('sugg').innerHTML = (top ? '<div class="arow">' + top + '</div>' : '') + bottom;
+    var box = $('sugg'), kind = (top ? 'a' : '') + (bottom ? 'b' : '');
+    box.innerHTML = (top ? '<div class="arow">' + top + '</div>' : '') + bottom;
+    box.classList.toggle('anim', kind !== box._kind); box._kind = kind; // chỉ hiện dần khi đổi loại gợi ý, gõ tiếp thì không nhấp nháy
   }
   // Ô trống: những khoản hay nhập nhất (ưu tiên đúng giờ này: sáng thì "ăn sáng", "cà phê"…)
-  function sgFrequent() {
-    var h = new Date().getHours(), since = Date.now() - 120 * 864e5;
-    var top = hist.filter(function (e) { return e.last >= since; }).sort(function (a, b) { return score(b, h) - score(a, h); }).slice(0, 6);
-    var html = top.map(function (e) { return sgEntry(e, ''); }).join('');
-    if (top.length < 4) html += sgStarters(top, 6 - top.length);
-    return html && '<span class="slabel">' + (top.length ? 'Hay dùng' : 'Thử nhanh') + '</span>' + html;
-  }
   // Chạm: điền lý do + số tiền quen dùng. Lý do có nhiều mức tiền (VD "đi chợ") thì chỉ điền lý do để chọn tiền sau.
   function sgEntry(e, tail) {
     var a = usual(e), sign = e.thu ? '+' : '';
     var text = a ? sign + amtText(a) + ' ' + e.note + tail : sign + e.note + tail + ' ';
     return sg(esc(e.note), a ? sign + amtText(a) : '', e.thu ? 'thu' : '', { text: text, mode: 'chi' });
-  }
-  function sgStarters(have, n) {
-    var h = new Date().getHours(), got = {};
-    have.forEach(function (e) { got[e.p] = 1; });
-    function inWin(s) { return s[1] <= h && h < s[2] ? (s[2] - s[1] < 24 ? 2 : 1) : 0; }
-    return STARTERS.filter(function (s) { return !got[nkey(s[0])]; })
-      .sort(function (a, b) { return inWin(b) - inWin(a); }).slice(0, n)
-      .map(function (s) { return sg(esc(s[0].replace('+', '')), '', s[0][0] === '+' ? 'thu' : '', { text: s[0] + ' ', mode: 'chi' }); }).join('');
   }
   // Đang gõ lý do: lý do cũ bắt đầu bằng chữ đó ("ca" → "cà phê · 29k")
   function sgComplete(p) {
@@ -429,11 +430,17 @@
   var mode = 'chi', modeTouched = false, parsed = null, catOverride = null, dateOverride = null;
 
   function showMode(m) { [].forEach.call($('type').children, function (c) { c.classList.toggle('on', c.dataset.v === m); }); }
+  // Tiền ra / Tiền vào: bàn phím đang bật thì giữ bật, đang tắt thì giữ tắt (không tự bật lên)
+  var typeKb = false;
+  $('type').addEventListener('pointerdown', function () { typeKb = document.activeElement === $('text'); });
+  $('type').addEventListener('mousedown', function (e) { e.preventDefault(); }); // chạm nút không làm ô nhập mất con trỏ
   $('type').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
     mode = b.dataset.v; modeTouched = true; // đã bấm hẳn → không tự đoán tiền vào / ra nữa
     var inp = $('text'); inp.value = inp.value.replace(/^\s*[+-]\s*/, '');
-    catOverride = null; updatePreview(); inp.focus();
+    catOverride = null; updatePreview();
+    if (!coarse || typeKb) inp.focus(); // máy tính thì luôn đưa con trỏ về ô nhập (không có bàn phím ảo)
+    typeKb = false;
   });
   $('text').addEventListener('input', function () { if (!this.value.trim()) { catOverride = null; dateOverride = null; } updatePreview(); });
 
@@ -488,29 +495,18 @@
 
   /* ---------------- Bảng chọn ngày giờ (24h) cho khoản đang nhập ---------------- */
   var wPick = dtPicker($('wDate'), $('wDateTxt'), $('wH'), $('wM'));
-  function markQuick() {
-    var d = wPick.get(), k = d ? dayKey(d) : '';
-    [].forEach.call($('wQuick').children, function (b) { b.classList.toggle('on', dayKey(new Date(Date.now() - b.dataset.d * 864e5)) === k); });
-  }
   // Chọn tới đâu áp dụng tới đó (ô xem trước phía trên đổi theo); "Xong" hay chạm ra ngoài đều chỉ để đóng bảng
   function applyWhen() { var d = wPick.get(); if (d) { dateOverride = d.getTime(); updatePreview(); } }
-  wPick.onchange = function () { markQuick(); applyWhen(); };
+  wPick.onchange = applyWhen;
   $('wH').addEventListener('change', applyWhen);
   $('wM').addEventListener('change', applyWhen);
   function openWhen() {
     if (!parsed || !parsed.ok) return;
     if (coarse && document.activeElement) document.activeElement.blur(); // iPhone: cất bàn phím, kẻo che mất bảng chọn
-    wPick.set(new Date(parsed.ts)); markQuick();
+    wPick.set(new Date(parsed.ts));
     $('when').classList.add('show');
     if (!coarse) $('wH').focus(); // máy tính: gõ số để chọn giờ, Tab sang phút, Enter là xong
   }
-  $('wQuick').addEventListener('click', function (e) { // Hôm nay / Hôm qua / Hôm kia: đổi ngày, giữ giờ đã chọn
-    var b = e.target.closest('button'); if (!b) return;
-    var cur = wPick.get() || new Date(), d = new Date(Date.now() - b.dataset.d * 864e5);
-    d.setHours(cur.getHours(), cur.getMinutes(), 0, 0);
-    wPick.set(d); markQuick(); applyWhen();
-    if (!coarse) $('wH').focus();
-  });
   function closeWhen() { $('when').classList.remove('show'); refocus(); }
   $('wOk').onclick = closeWhen;
   $('when').addEventListener('click', function (e) { if (e.target === this) closeWhen(); });
@@ -537,9 +533,9 @@
     var now = new Date(), y = now.getFullYear(), m = now.getMonth();
     var s = sum(rows.filter(function (x) { var d = new Date(x.ts); return d.getFullYear() === y && d.getMonth() === m; }));
     $('mLabel').textContent = 'Tháng ' + (m + 1) + '/' + y + (s.thu || s.chi ? (s.net >= 0 ? ' · đang lãi' : ' · đang lỗ') : '');
-    $('mNet').textContent = money(s.net, true);
+    setMoney($('mNet'), s.net, true);
     $('mNet').className = 'hero' + (s.net > 0 ? ' pos' : s.net < 0 ? ' neg' : '');
-    $('mThu').textContent = money(s.thu); $('mChi').textContent = money(s.chi);
+    setMoney($('mThu'), s.thu); setMoney($('mChi'), s.chi);
     var recent = rows.slice().sort(function (a, b) { return b.ts - a.ts; }).slice(0, 20);
     $('recent').innerHTML = listHtml(recent, 'Chưa có khoản nào. Gõ thử “45k ăn sáng” rồi bấm Lưu.');
     buildHist();
@@ -557,13 +553,16 @@
         cur = k;
         html += '<div class="day"><span>' + dayLabel(d) + '</span><span>' + money(groups[k], true) + '</span></div>';
       }
-      html += '<div class="row' + (pendIds[x.id] ? ' pending' : '') + '" data-edit="' + esc(x.id) + '"><div class="txt"><div class="note">' + esc(x.note) + '</div>' +
+      var fresh = seen && !seen[x.id]; // khoản mới xuất hiện (vừa thêm, hoặc từ máy khác gửi về) → trượt vào
+      html += '<div class="row' + (pendIds[x.id] ? ' pending' : '') + (fresh ? ' new' : '') + '" data-edit="' + esc(x.id) + '"><div class="txt"><div class="note">' + esc(x.note) + '</div>' +
         '<div class="meta">' + esc(x.cat) + ' · ' + hhmm(d) + '</div></div>' +
         '<div class="amt ' + (x.amount > 0 ? 'pos' : 'neg') + '">' + money(x.amount, true) + '</div>' +
         '<button class="del" data-id="' + esc(x.id) + '" aria-label="Xóa">×</button></div>';
     });
+    if (rows.length) { seen = seen || {}; rows.forEach(function (x) { seen[x.id] = 1; }); }
     return html;
   }
+  var seen = null; // các khoản đã hiện trên màn hình (lần vẽ đầu tiên thì không chạy hiệu ứng)
 
   document.addEventListener('click', function (e) {
     var r = e.target.closest('.row[data-edit]');
@@ -574,7 +573,9 @@
     }
     var b = e.target.closest('.del'); if (!b) return;
     var x = rows.filter(function (r) { return r.id === b.dataset.id; })[0]; if (!x) return;
-    if (confirm('Xóa khoản "' + x.note + '" ' + money(x.amount, true) + '?')) removeEntry(x.id);
+    if (!confirm('Xóa khoản "' + x.note + '" ' + money(x.amount, true) + '?')) return;
+    var row = b.closest('.row'); row.classList.add('out'); // mờ đi rồi mới xóa
+    setTimeout(function () { removeEntry(x.id); }, calm ? 0 : 220);
   });
 
   /* ---------------- Tab Báo cáo ---------------- */
@@ -609,10 +610,10 @@
     var list = rows.filter(function (x) { return x.ts >= r.from.getTime() && x.ts < r.to.getTime(); })
       .sort(function (a, b) { return b.ts - a.ts; });
     var s = sum(list);
-    $('rThu').textContent = money(s.thu);
-    $('rChi').textContent = money(s.chi);
+    setMoney($('rThu'), s.thu);
+    setMoney($('rChi'), s.chi);
     $('rNetK').textContent = s.net >= 0 ? 'Lãi' : 'Lỗ';
-    $('rNet').textContent = money(s.net, true);
+    setMoney($('rNet'), s.net, true);
     $('rNet').className = 'v ' + (s.net >= 0 ? 'pos' : 'neg');
 
     // Cột của biểu đồ: theo ngày (tháng) hoặc theo tháng (quý, năm)
@@ -653,14 +654,14 @@
         var yv = y(net), h = Math.abs(yv - y0), rr = Math.min(4, h, bw / 2), x0 = cx - bw / 2, x1 = cx + bw / 2, d;
         if (net > 0) d = 'M' + x0 + ',' + y0 + 'V' + (yv + rr) + 'Q' + x0 + ',' + yv + ' ' + (x0 + rr) + ',' + yv + 'H' + (x1 - rr) + 'Q' + x1 + ',' + yv + ' ' + x1 + ',' + (yv + rr) + 'V' + y0 + 'Z';
         else d = 'M' + x0 + ',' + y0 + 'V' + (yv - rr) + 'Q' + x0 + ',' + yv + ' ' + (x0 + rr) + ',' + yv + 'H' + (x1 - rr) + 'Q' + x1 + ',' + yv + ' ' + x1 + ',' + (yv - rr) + 'V' + y0 + 'Z';
-        svg += '<path d="' + d + '" fill="var(' + (net > 0 ? '--pos' : '--neg') + ')"/>';
+        svg += '<path class="' + (net > 0 ? 'up' : 'dn') + '" style="animation-delay:' + Math.round(i * 300 / buckets.length) + 'ms" d="' + d + '" fill="var(' + (net > 0 ? '--pos' : '--neg') + ')"/>';
       }
       if (i % every === 0 || (every > 1 && i === buckets.length - 1 && i % every > 2)) svg += '<text x="' + cx + '" y="' + (H - 6) + '" text-anchor="middle">' + b.label + '</text>';
       svg += '<rect data-i="' + i + '" x="' + (L + step * i) + '" y="0" width="' + step + '" height="' + H + '" fill="transparent"/>';
     });
     svg += '</svg>';
     box.innerHTML = svg; box.appendChild(tip);
-    $('cUnit').textContent = pmode === 'month' ? 'theo ngày' : 'theo tháng';
+    var key = pmode + periodRange().label; box.classList.toggle('grow', key !== box._key); box._key = key; // đổi kỳ mới cho cột mọc lên
 
     var s = box.querySelector('svg');
     function show(e) {
@@ -684,7 +685,7 @@
     [].forEach.call(this.children, function (c) { c.classList.toggle('on', c === b); });
     $('tab-add').classList.toggle('hide', tab !== 'add');
     $('tab-report').classList.toggle('hide', tab !== 'report');
-    if (tab === 'report') { anchor = new Date(); renderReport(); }
+    if (tab === 'report') { anchor = new Date(); $('chart')._key = ''; renderReport(); }
     window.scrollTo(0, 0);
     if (tab === 'add' && !coarse) $('text').focus();
   });
