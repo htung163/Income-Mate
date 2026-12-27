@@ -21,6 +21,7 @@
   --pos: #257de0; --neg: #ec4647;           /* biểu đồ: lãi / lỗ */
   --thu-ink: #006c10; --chi-ink: #c62f30;   /* chữ số tiền */
   --bar: #257de0; --soft: #f0f0ee; --ring: rgba(11,11,11,.08);
+  --ease: cubic-bezier(.32, .72, 0, 1); /* kiểu chuyển động của iPhone: nhanh lúc đầu, dừng êm */
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -41,7 +42,7 @@ header h1 { font-size: 22px; margin: 0; flex: 1; letter-spacing: -.01em; }
 .sync { font-size: 13px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; background: none; border: 0; padding: 6px; cursor: pointer; }
 .sync i { width: 8px; height: 8px; border-radius: 50%; background: var(--axis); display: inline-block; }
 .sync.ok i { background: #0aac23; } .sync.wait i { background: #fbb315; } .sync.err i { background: #dc3c3d; }
-.icon-btn { background: var(--card); border: 1px solid var(--ring); width: 40px; height: 40px; border-radius: 12px; cursor: pointer; display: grid; place-items: center; }
+.icon-btn { background: var(--card); border: 1px solid var(--ring); width: 40px; height: 40px; border-radius: 12px; cursor: pointer; display: grid; place-items: center; transition: transform .12s ease; }
 
 .card { background: var(--card); border-radius: 18px; padding: 16px; box-shadow: 0 0 0 1px var(--ring); margin-bottom: 14px; }
 .muted { color: var(--ink-2); }
@@ -52,41 +53,65 @@ header h1 { font-size: 22px; margin: 0; flex: 1; letter-spacing: -.01em; }
 .pos { color: var(--thu-ink); } .neg { color: var(--chi-ink); }
 
 .seg { display: flex; background: var(--soft); border-radius: 12px; padding: 3px; gap: 3px; }
-.seg button { flex: 1; border: 0; background: none; padding: 8px 6px; border-radius: 9px; cursor: pointer; font-weight: 550; color: var(--ink-2); }
+.seg button { flex: 1; border: 0; background: none; padding: 8px 6px; border-radius: 9px; cursor: pointer; font-weight: 550; color: var(--ink-2); transition: background-color .25s ease, color .25s ease, box-shadow .25s ease, transform .12s ease; }
 .seg button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
 .seg.type button.on[data-v=chi] { color: var(--chi-ink); }
 .seg.type button.on[data-v=thu] { color: var(--thu-ink); }
 
 .entry { display: flex; gap: 8px; margin-top: 12px; }
-.entry input { flex: 1; min-width: 0; font-size: 18px; padding: 13px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); outline: none; }
+.entry input { flex: 1; min-width: 0; font-size: 18px; padding: 13px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); outline: none; transition: border-color .2s ease; }
 .entry input:focus { border-color: var(--accent); }
-.entry button { border: 0; background: var(--accent); color: var(--accent-ink); font-weight: 650; padding: 0 20px; border-radius: 14px; cursor: pointer; }
+.entry button { border: 0; background: var(--accent); color: var(--accent-ink); font-weight: 650; padding: 0 20px; border-radius: 14px; cursor: pointer; transition: opacity .2s ease, transform .12s ease; }
 .entry button:disabled { opacity: .4; cursor: default; }
 .preview { min-height: 24px; margin-top: 10px; font-size: 14px; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.chip { display: inline-flex; align-items: center; gap: 4px; background: var(--soft); border-radius: 999px; padding: 3px 10px; font-size: 13px; color: var(--ink); border: 0; cursor: pointer; }
+.preview:empty { display: none; }
+.chip { display: inline-flex; align-items: center; gap: 3px; background: var(--soft); border-radius: 999px; padding: 6px 10px; font-size: 13px; color: var(--ink); border: 0; cursor: pointer; transition: transform .12s ease; }
 .chip select, .chip input { border: 0; background: transparent; font-size: 13px; padding: 0; outline: none; }
 .chip strong { font-weight: 650; }
-.hints { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
-.hints .chip { color: var(--ink-2); }
+/* Ô số tiền / nhóm / ngày giờ: hiện chữ gọn, chạm vào thì mở bảng chọn của máy.
+   Vùng chạm cao hơn ô nhìn thấy 6px mỗi phía cho dễ chạm bằng ngón tay. */
+.chip.pick { position: relative; }
+.chip.pick::after { content: "▾"; font-size: 10px; color: var(--ink-2); }
+.chip.pick select, .chip.pick input { position: absolute; left: 0; top: -6px; width: 100%; height: calc(100% + 12px); opacity: 0; cursor: pointer; font-size: 16px; }
+button.chip.pick::before { content: ""; position: absolute; left: 0; right: 0; top: -6px; bottom: -6px; }
+
+/* Gợi ý: lý do hay dùng, số tiền hay dùng, chọn 45k / 450k / 4,5tr */
+.sugg { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+.sugg:empty { display: none; }
+.slabel { font-size: 12px; color: var(--ink-2); margin-right: 2px; }
+.sg { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; border: 0; background: var(--soft); color: var(--ink); border-radius: 999px; padding: 8px 13px; font-size: 14px; line-height: 1.2; cursor: pointer; transition: background .15s, transform .1s; }
+.sg:active { transform: scale(.95); }
+.sg .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
+.sg .a { color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sg.thu .a { color: var(--thu-ink); }
+.sg.amt { background: var(--card); box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sg.amt.on { box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent); }
+.sg { transition: background .15s, transform .12s ease, box-shadow .2s ease, color .2s ease; }
+/* Chỉ đổi màu khi rê chuột (máy tính); iPhone không có chuột, nếu để thì màu bị "dính" sau khi chạm */
+@media (hover: hover) {
+  .sg:hover { background: var(--line); }
+  .sg.amt:hover { background: var(--soft); }
+  .row .del:hover, .row[data-edit]:hover { background: var(--soft); }
+  .period button:hover { background: var(--line); }
+}
+.panel .sugg { margin-top: 8px; }
 
 h2 { font-size: 15px; margin: 22px 4px 8px; color: var(--ink-2); font-weight: 600; }
 .list { background: var(--card); border-radius: 18px; box-shadow: 0 0 0 1px var(--ring); overflow: hidden; }
 .day { display: flex; justify-content: space-between; padding: 10px 16px 6px; font-size: 13px; color: var(--ink-2); background: var(--soft); }
-.row { display: flex; align-items: center; gap: 12px; padding: 11px 8px 11px 16px; border-top: 1px solid var(--line); }
+.row { display: flex; align-items: center; gap: 12px; padding: 11px 8px 11px 16px; border-top: 1px solid var(--line); transition: background-color .2s ease; }
 .day + .row { border-top: 0; }
 .row .txt { flex: 1; min-width: 0; }
 .row .note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row .meta { font-size: 12px; color: var(--ink-2); }
 .row .amt { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.row .del { border: 0; background: none; color: var(--ink-2); width: 34px; height: 34px; border-radius: 10px; cursor: pointer; font-size: 18px; }
-.row .del:hover { background: var(--soft); }
+.row .del { border: 0; background: none; color: var(--ink-2); width: 34px; height: 34px; border-radius: 10px; cursor: pointer; font-size: 18px; transition: background-color .15s ease, transform .12s ease; }
 .row.pending .meta::after { content: " · chờ gửi"; color: #b07800; }
 .empty { padding: 26px 16px; text-align: center; color: var(--ink-2); font-size: 14px; }
 
 .period { display: flex; align-items: center; gap: 8px; margin: 12px 0 4px; }
 .period .lbl { flex: 1; text-align: center; font-weight: 650; font-size: 18px; }
 .period button { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--soft); color: var(--ink); cursor: pointer; display: grid; place-items: center; padding: 0; transition: background .15s, transform .1s; }
-.period button:hover { background: var(--line); }
 .period button:active { transform: scale(.92); }
 .tiles { display: grid; grid-template-columns: 1fr; gap: 8px; margin: 12px 0 14px; }
 .tile { background: var(--card); border-radius: 14px; padding: 10px 12px; box-shadow: 0 0 0 1px var(--ring); min-width: 0; }
@@ -95,7 +120,10 @@ h2 { font-size: 15px; margin: 22px 4px 8px; color: var(--ink-2); font-weight: 60
 .tile .k { font-size: 14px !important; }
 .tile .v { font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; text-align: right; }
 
-.chart { position: relative; }
+.chart { position: relative; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: pan-y; } /* iPhone: chạm vào biểu đồ không bật chọn chữ / kính lúp; vuốt dọc vẫn cuộn trang */
+.chart path { transition: opacity .2s ease; }
+.chart svg.sel path[data-b] { opacity: .3; }
+.chart svg.sel path[data-b].on { opacity: 1; }
 .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
 .chart text { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
 .legend { display: flex; gap: 14px; font-size: 12px; color: var(--ink-2); margin-bottom: 8px; }
@@ -112,26 +140,31 @@ h2 { font-size: 15px; margin: 22px 4px 8px; color: var(--ink-2); font-weight: 60
 nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--card) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-top: 1px solid var(--line); display: flex; justify-content: center; padding-bottom: env(safe-area-inset-bottom); z-index: 10; }
 nav.tabs button { flex: 1; max-width: 200px; border: 0; background: none; padding: 9px 0 10px; cursor: pointer; color: var(--ink-2); font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 nav.tabs button svg { width: 24px; height: 24px; }
+nav.tabs button { transition: color .2s ease; }
+nav.tabs button svg { transition: transform .25s var(--ease); }
 nav.tabs button.on { color: var(--accent); }
+nav.tabs button:active svg { transform: scale(.88); }
 
-.toast { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #191919; color: #fff; border-radius: 14px; padding: 10px 10px 10px 16px; font-size: 14px; display: none; align-items: center; gap: 12px; z-index: 20; width: max-content; max-width: calc(100vw - 32px); box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+.toast { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translate(-50%, 16px); background: #191919; color: #fff; border-radius: 14px; padding: 10px 10px 10px 16px; font-size: 14px; display: flex; opacity: 0; visibility: hidden; transition: opacity .2s ease, transform .35s var(--ease), visibility 0s linear .35s; align-items: center; gap: 12px; z-index: 20; width: max-content; max-width: calc(100vw - 32px); box-shadow: 0 6px 24px rgba(0,0,0,.25); }
 .toast button { background: none; border: 0; color: #84b9f3; font-weight: 650; cursor: pointer; padding: 4px 6px; }
-.toast.show { display: flex; }
+.toast.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity .2s ease, transform .35s var(--ease), visibility 0s; }
 
-.sheet { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: none; align-items: flex-end; justify-content: center; z-index: 30; }
-.sheet.show { display: flex; }
-.sheet .panel { background: var(--card); width: 100%; max-width: 560px; border-radius: 22px 22px 0 0; padding: 20px 18px calc(24px + env(safe-area-inset-bottom)); max-height: 92vh; overflow: auto; }
-@media (min-width: 600px) { .sheet { align-items: center; } .sheet .panel { border-radius: 22px; } }
+.sheet { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: flex; align-items: flex-end; justify-content: center; z-index: 30;
+  opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility 0s linear .35s; }
+.sheet.show { opacity: 1; visibility: visible; transition: opacity .3s ease, visibility 0s; }
+.sheet .panel { background: var(--card); width: 100%; max-width: 560px; border-radius: 22px 22px 0 0; padding: 20px 18px calc(24px + env(safe-area-inset-bottom)); max-height: 92vh; overflow: auto;
+  transform: translateY(100%); transition: transform .35s var(--ease); }
+.sheet.show .panel { transform: none; }
+@media (min-width: 600px) { .sheet { align-items: center; } .sheet .panel { border-radius: 22px; transform: translateY(14px) scale(.97); } .sheet.show .panel { transform: none; } }
 .panel h3 { margin: 0 0 4px; font-size: 20px; }
 .panel label { display: block; font-size: 13px; color: var(--ink-2); margin: 14px 0 4px; }
 .panel input { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); font-size: 16px; outline: none; }
 .panel input:focus { border-color: var(--accent); }
-.btn { display: block; width: 100%; border: 0; border-radius: 14px; padding: 13px; margin-top: 12px; font-weight: 650; cursor: pointer; background: var(--accent); color: var(--accent-ink); }
+.btn { display: block; width: 100%; border: 0; border-radius: 14px; padding: 13px; margin-top: 12px; font-weight: 650; cursor: pointer; background: var(--accent); color: var(--accent-ink); transition: transform .12s ease, opacity .2s ease; }
 .btn.ghost { background: var(--soft); color: var(--ink); }
 .err { color: var(--chi-ink); font-size: 14px; margin-top: 8px; min-height: 1em; }
 .hide { display: none !important; }
 .row[data-edit] { cursor: pointer; }
-.row[data-edit]:hover { background: var(--soft); }
 .newbook { display: flex; gap: 8px; }
 .newbook button { border: 0; border-radius: 12px; padding: 0 14px; background: var(--soft); color: var(--ink); font-weight: 600; cursor: pointer; white-space: nowrap; }
 .esel { flex: 1; min-width: 0; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); font-size: 16px; }
@@ -142,6 +175,60 @@ nav.tabs button.on { color: var(--accent); }
 .connok span { font-size: 22px; }
 .connok b { display: block; }
 .connok small { display: block; color: var(--ink-2); font-size: 12px; }
+
+/* Hàng mức tiền: các nút chia đều bề ngang, luôn nằm trên một hàng */
+.arow { flex-basis: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.arow .sg { justify-content: center; padding: 10px 2px; min-width: 0; }
+.arow .sg .n { max-width: 100%; }
+/* Chọn ngày giờ kiểu 24h: ô ngày (mở lịch của máy) + giờ 00–23 : phút 00–59 */
+.dtrow { display: flex; gap: 8px; align-items: stretch; }
+.dbox { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); font-size: 16px; cursor: pointer; white-space: nowrap; overflow: hidden; }
+.dbox::after { content: "▾"; font-size: 11px; color: var(--ink-2); }
+.panel .dbox input { -webkit-appearance: none; appearance: none; display: block; position: absolute; inset: 0; width: 100%; height: 100%; min-height: 100%; opacity: 0; padding: 0; border: 0; cursor: pointer; }
+.tm { display: flex; align-items: center; gap: 4px; }
+.tm select { -webkit-appearance: none; appearance: none; min-width: 56px; padding: 12px 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); font-size: 16px; font-variant-numeric: tabular-nums; text-align: center; text-align-last: center; cursor: pointer; }
+.tm b { font-weight: 650; }
+#when .dtrow { margin-top: 12px; }
+
+/* ============ Chuyển động ============ */
+/* Nhấn nút: lún nhẹ */
+.btn:active, .entry button:not(:disabled):active, .icon-btn:active, .chip:active, .seg button:active, .row .del:active { transform: scale(.96); }
+/* Đổi tab Nhập / Báo cáo: hiện dần và trồi lên */
+#tab-add, #tab-report { animation: viewIn .35s var(--ease) backwards; }
+@keyframes viewIn { from { opacity: 0; transform: translateY(10px); } }
+/* Đổi tab: Báo cáo trượt vào từ bên phải, quay về Nhập thì trượt vào từ bên trái */
+#tab-add.from-l, #tab-report.from-l { animation-name: fromL; }
+#tab-add.from-r, #tab-report.from-r { animation-name: fromR; }
+@keyframes fromR { from { opacity: 0; transform: translateX(32px); } }
+@keyframes fromL { from { opacity: 0; transform: translateX(-32px); } }
+nav.tabs button.on svg { animation: pop .4s var(--ease); }
+@keyframes pop { 40% { transform: scale(1.18); } }
+/* Đổi kỳ (‹ ›) hoặc Tháng / Quý / Năm: số liệu trượt theo hướng bấm */
+#tab-report.p-r :is(#pLabel, .tiles, .card, #detail) { animation: fromR .35s var(--ease) backwards; }
+#tab-report.p-l :is(#pLabel, .tiles, .card, #detail) { animation: fromL .35s var(--ease) backwards; }
+#tab-report.p-f :is(.tiles, .card, #detail) { animation: viewIn .35s var(--ease) backwards; }
+#tab-report :is(.tiles, .card, #detail) { animation-delay: .03s; }
+/* Thanh chọn (Tiền ra / Tiền vào, Tháng / Quý / Năm): nền trắng trượt sang ô được chọn */
+.seg { position: relative; }
+.seg .pill { position: absolute; top: 3px; bottom: 3px; --w: calc((100% - 6px - (var(--n) - 1) * 3px) / var(--n)); width: var(--w); left: calc(3px + var(--i) * (var(--w) + 3px));
+  background: var(--card); border-radius: 9px; box-shadow: 0 1px 2px rgba(0,0,0,.12); pointer-events: none; transition: left .38s var(--ease), opacity .2s ease; }
+.seg.slide button { position: relative; z-index: 1; }
+.seg.slide button.on { background: none; box-shadow: none; }
+/* Khoản mới thêm: trượt vào và sáng lên một chút; khoản bị xóa: mờ đi */
+.row.new { animation: rowIn .5s var(--ease) backwards; }
+@keyframes rowIn { from { opacity: 0; transform: translateY(-8px); background-color: color-mix(in srgb, var(--accent) 14%, transparent); } }
+.row.out { opacity: 0; transform: translateX(24px); transition: opacity .22s ease, transform .22s ease; }
+/* Hàng mức tiền / gợi ý hiện ra mỗi khi đổi loại gợi ý */
+.sugg.anim > * { animation: fadeIn .25s ease backwards; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } }
+/* Biểu đồ: cột mọc lên từ trục 0 */
+.chart.grow path.up, .chart.grow path.dn { transform-box: fill-box; animation: barGrow .5s var(--ease) backwards; }
+.chart path.up { transform-origin: 50% 100%; } .chart path.dn { transform-origin: 50% 0; }
+@keyframes barGrow { from { transform: scaleY(0); } }
+/* Ai bật "Giảm chuyển động" trong Cài đặt của máy thì tắt hết */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; transition-delay: 0s !important; }
+}
 </style>
 </head>
 <body>
@@ -164,15 +251,15 @@ nav.tabs button.on { color: var(--accent); }
 
     <div class="card">
       <div class="seg type" id="type">
-        <button data-v="chi" class="on">− Tiền ra</button>
-        <button data-v="thu">+ Tiền vào</button>
+        <button data-v="thu" class="on">+ Tiền vào</button>
+        <button data-v="chi">− Tiền ra</button>
       </div>
       <form class="entry" id="form" autocomplete="off">
-        <input id="text" enterkeyhint="done" placeholder="45k ăn sáng" aria-label="Số tiền và lý do">
+        <input id="text" enterkeyhint="done" placeholder="500k bán hàng" aria-label="Số tiền và lý do" spellcheck="false">
         <button id="save" disabled>Lưu</button>
       </form>
       <div class="preview" id="preview"></div>
-      <div class="hints" id="hints"></div>
+      <div class="sugg" id="sugg"></div>
     </div>
 
     <h2>Gần đây</h2>
@@ -197,7 +284,7 @@ nav.tabs button.on { color: var(--accent); }
       <div class="tile"><div class="k" id="rNetK">Lãi</div><div class="v" id="rNet"></div></div>
     </div>
     <div class="card">
-      <div class="legend"><span><i style="background:var(--pos)"></i>Lãi</span><span><i style="background:var(--neg)"></i>Lỗ</span><span id="cUnit"></span></div>
+      <div class="legend"><span><i style="background:var(--pos)"></i>Lãi</span><span><i style="background:var(--neg)"></i>Lỗ</span></div>
       <div class="chart" id="chart"><div class="tip" id="tip"></div></div>
     </div>
     <h2>Chi tiết</h2>
@@ -248,24 +335,41 @@ nav.tabs button.on { color: var(--accent); }
   <div class="panel">
     <h3>Sửa khoản</h3>
     <div class="seg type" id="eType" style="margin-top:12px">
-      <button data-v="chi">− Tiền ra</button>
       <button data-v="thu">+ Tiền vào</button>
+      <button data-v="chi">− Tiền ra</button>
     </div>
     <label for="eAmount">Số tiền</label>
-    <input id="eAmount" inputmode="decimal" autocomplete="off" placeholder="VD: 45000, 45k, 1,2tr">
+    <input id="eAmount" inputmode="decimal" autocomplete="off" placeholder="VD: 45000, 45k, 1tr2">
+    <div class="sugg" id="eSugg"></div>
     <label for="eNote">Lý do</label>
     <input id="eNote" autocomplete="off" maxlength="200">
     <label for="eCat">Nhóm</label>
     <div class="newbook"><select id="eCat" class="esel"></select><button id="eNewCat" type="button">+ Nhóm mới</button></div>
-    <label for="eDate">Ngày giờ</label>
-    <input id="eDate" type="datetime-local">
+    <label>Ngày giờ</label>
+    <div class="dtrow">
+      <div class="dbox"><span id="eDateTxt"></span><input type="date" id="eDate" aria-label="Chọn ngày"></div>
+      <div class="tm"><select id="eH" aria-label="Giờ"></select><b>:</b><select id="eM" aria-label="Phút"></select></div>
+    </div>
     <div class="err" id="eErr"></div>
     <button class="btn" id="eSave">Lưu thay đổi</button>
     <div class="ebtns"><button class="btn ghost" id="eCancel">Hủy</button><button class="btn ghost danger" id="eDelete">Xóa khoản này</button></div>
   </div>
 </div>
 
-<script src="parse.js"></script>
-<script src="app.js"></script>
+<!-- ============ CHỌN NGÀY GIỜ (24 giờ) ============ -->
+<div class="sheet" id="when">
+  <div class="panel">
+    <h3>Ngày giờ</h3>
+    <div class="dtrow">
+      <div class="dbox"><span id="wDateTxt"></span><input type="date" id="wDate" aria-label="Chọn ngày"></div>
+      <div class="tm"><select id="wH" aria-label="Giờ"></select><b>:</b><select id="wM" aria-label="Phút"></select></div>
+    </div>
+    <button class="btn" id="wOk">Xong</button>
+  </div>
+</div>
+
+<!-- ?v=… : đổi số này mỗi lần cập nhật để máy không dùng lẫn file cũ -->
+<script src="parse.js?v=26"></script>
+<script src="app.js?v=26"></script>
 </body>
 </html>
