@@ -120,7 +120,10 @@ h2 { font-size: 15px; margin: 22px 4px 8px; color: var(--ink-2); font-weight: 60
 .tile .k { font-size: 14px !important; }
 .tile .v { font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; text-align: right; }
 
-.chart { position: relative; }
+.chart { position: relative; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: pan-y; } /* iPhone: chạm vào biểu đồ không bật chọn chữ / kính lúp; vuốt dọc vẫn cuộn trang */
+.chart path { transition: opacity .2s ease; }
+.chart svg.sel path[data-b] { opacity: .3; }
+.chart svg.sel path[data-b].on { opacity: 1; }
 .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
 .chart text { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
 .legend { display: flex; gap: 14px; font-size: 12px; color: var(--ink-2); margin-bottom: 8px; }
@@ -193,6 +196,24 @@ nav.tabs button:active svg { transform: scale(.88); }
 /* Đổi tab Nhập / Báo cáo: hiện dần và trồi lên */
 #tab-add, #tab-report { animation: viewIn .35s var(--ease) backwards; }
 @keyframes viewIn { from { opacity: 0; transform: translateY(10px); } }
+/* Đổi tab: Báo cáo trượt vào từ bên phải, quay về Nhập thì trượt vào từ bên trái */
+#tab-add.from-l, #tab-report.from-l { animation-name: fromL; }
+#tab-add.from-r, #tab-report.from-r { animation-name: fromR; }
+@keyframes fromR { from { opacity: 0; transform: translateX(32px); } }
+@keyframes fromL { from { opacity: 0; transform: translateX(-32px); } }
+nav.tabs button.on svg { animation: pop .4s var(--ease); }
+@keyframes pop { 40% { transform: scale(1.18); } }
+/* Đổi kỳ (‹ ›) hoặc Tháng / Quý / Năm: số liệu trượt theo hướng bấm */
+#tab-report.p-r :is(#pLabel, .tiles, .card, #detail) { animation: fromR .35s var(--ease) backwards; }
+#tab-report.p-l :is(#pLabel, .tiles, .card, #detail) { animation: fromL .35s var(--ease) backwards; }
+#tab-report.p-f :is(.tiles, .card, #detail) { animation: viewIn .35s var(--ease) backwards; }
+#tab-report :is(.tiles, .card, #detail) { animation-delay: .03s; }
+/* Thanh chọn (Tiền ra / Tiền vào, Tháng / Quý / Năm): nền trắng trượt sang ô được chọn */
+.seg { position: relative; }
+.seg .pill { position: absolute; top: 3px; bottom: 3px; --w: calc((100% - 6px - (var(--n) - 1) * 3px) / var(--n)); width: var(--w); left: calc(3px + var(--i) * (var(--w) + 3px));
+  background: var(--card); border-radius: 9px; box-shadow: 0 1px 2px rgba(0,0,0,.12); pointer-events: none; transition: left .38s var(--ease), opacity .2s ease; }
+.seg.slide button { position: relative; z-index: 1; }
+.seg.slide button.on { background: none; box-shadow: none; }
 /* Khoản mới thêm: trượt vào và sáng lên một chút; khoản bị xóa: mờ đi */
 .row.new { animation: rowIn .5s var(--ease) backwards; }
 @keyframes rowIn { from { opacity: 0; transform: translateY(-8px); background-color: color-mix(in srgb, var(--accent) 14%, transparent); } }
@@ -230,11 +251,11 @@ nav.tabs button:active svg { transform: scale(.88); }
 
     <div class="card">
       <div class="seg type" id="type">
-        <button data-v="chi" class="on">− Tiền ra</button>
-        <button data-v="thu">+ Tiền vào</button>
+        <button data-v="thu" class="on">+ Tiền vào</button>
+        <button data-v="chi">− Tiền ra</button>
       </div>
       <form class="entry" id="form" autocomplete="off">
-        <input id="text" enterkeyhint="done" placeholder="45k ăn sáng" aria-label="Số tiền và lý do" spellcheck="false">
+        <input id="text" enterkeyhint="done" placeholder="500k bán hàng" aria-label="Số tiền và lý do" spellcheck="false">
         <button id="save" disabled>Lưu</button>
       </form>
       <div class="preview" id="preview"></div>
@@ -314,8 +335,8 @@ nav.tabs button:active svg { transform: scale(.88); }
   <div class="panel">
     <h3>Sửa khoản</h3>
     <div class="seg type" id="eType" style="margin-top:12px">
-      <button data-v="chi">− Tiền ra</button>
       <button data-v="thu">+ Tiền vào</button>
+      <button data-v="chi">− Tiền ra</button>
     </div>
     <label for="eAmount">Số tiền</label>
     <input id="eAmount" inputmode="decimal" autocomplete="off" placeholder="VD: 45000, 45k, 1tr2">
@@ -348,7 +369,7 @@ nav.tabs button:active svg { transform: scale(.88); }
 </div>
 
 <!-- ?v=… : đổi số này mỗi lần cập nhật để máy không dùng lẫn file cũ -->
-<script src="parse.js?v=21"></script>
-<script src="app.js?v=21"></script>
+<script src="parse.js?v=26"></script>
+<script src="app.js?v=26"></script>
 </body>
 </html>

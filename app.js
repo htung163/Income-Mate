@@ -115,10 +115,46 @@
     if (n) setSync('wait', n + ' chờ gửi'); else setSync('ok', 'Đã lưu');
   }
 
-  function sync() {
+  // Đồng bộ: gửi khoản thêm / sửa / xóa và nhận dữ liệu mới nhất trong 1 lần gọi.
+  // ver = số phiên bản dữ liệu máy đang có; máy chủ trả lời "không đổi" thì khỏi tải lại cả danh sách.
+  // opts.full: tải lại toàn bộ (mở app, bấm vào chữ "Đã lưu") · opts.quiet: kiểm tra ngầm, không hiện "Đang đồng bộ…"
+  var ver = load('tc_ver', ''), legacy = false, lastSync = 0;
+  function sync(opts) {
+    opts = opts || {};
     if (!cfg || cfg.demo) return Promise.resolve();
     if (syncing) { again = true; return Promise.resolve(); } // đang gửi dở → gửi tiếp ngay sau đó
     if (!navigator.onLine) { syncLabel(); return Promise.resolve(); }
+    if (legacy) return syncOld();
+    var adds = pend.add.slice(), dels = pend.del.slice(), upds = pend.upd.slice();
+    syncing = true; if (!opts.quiet || adds.length || dels.length || upds.length) setSync('wait', 'Đang đồng bộ…');
+    inflight = {}; adds.forEach(function (x) { inflight[x.id] = 1; });
+    return api({ a: 'sync', add: adds, upd: upds, del: dels, v: opts.full ? '' : ver })
+      .then(function (j) {
+        var ids = {}; adds.forEach(function (x) { ids[x.id] = 1; });
+        pend.add = pend.add.filter(function (x) { return !ids[x.id]; });
+        pend.upd = pend.upd.filter(function (x) { return upds.indexOf(x) < 0; });
+        pend.del = pend.del.filter(function (id) { return dels.indexOf(id) < 0; });
+        if (!j.same) applyServer(j.rows);
+        ver = j.v || ''; save('tc_ver', ver); lastSync = Date.now();
+        persist(); syncing = false; syncLabel(); if (!j.same) render();
+        if (again) { again = false; return sync(); }
+      })
+      .catch(function (e) {
+        syncing = false;
+        if (/Lệnh không hợp lệ/.test(e.message)) { legacy = true; return sync(opts); } // phần Google chưa cập nhật → dùng cách cũ
+        again = false; setSync('err', 'Lỗi: bấm để thử lại'); console.warn(e);
+      });
+  }
+  // Ghép dữ liệu từ máy chủ với những gì máy này chưa gửi xong
+  function applyServer(list) {
+    var gone = {}; pend.del.forEach(function (id) { gone[id] = 1; });
+    var edited = {}; pend.upd.forEach(function (x) { edited[x.id] = x; });
+    var server = list.filter(function (x) { return !gone[x.id]; }).map(function (x) { return edited[x.id] || x; });
+    var have = {}; server.forEach(function (x) { have[x.id] = 1; });
+    rows = server.concat(pend.add.filter(function (x) { return !have[x.id]; }));
+  }
+  // Cách cũ (phần Google bản cũ): gửi từng loại rồi tải cả danh sách
+  function syncOld() {
     syncing = true; setSync('wait', 'Đang đồng bộ…');
     var adds = pend.add.slice(), dels = pend.del.slice(), upds = pend.upd.slice();
     inflight = {}; adds.forEach(function (x) { inflight[x.id] = 1; });
@@ -131,11 +167,7 @@
       .then(function () { pend.del = pend.del.filter(function (id) { return dels.indexOf(id) < 0; }); persist(); });
     return p.then(function () { return api({ a: 'list' }); })
       .then(function (j) {
-        var gone = {}; pend.del.forEach(function (id) { gone[id] = 1; });
-        var edited = {}; pend.upd.forEach(function (x) { edited[x.id] = x; });
-        var server = j.rows.filter(function (x) { return !gone[x.id]; }).map(function (x) { return edited[x.id] || x; });
-        var have = {}; server.forEach(function (x) { have[x.id] = 1; });
-        rows = server.concat(pend.add.filter(function (x) { return !have[x.id]; }));
+        applyServer(j.rows);
         persist(); syncing = false; syncLabel(); render();
         if (again) { again = false; return sync(); }
       })
@@ -317,6 +349,7 @@
   }
   function replaceAmt(text, tok, rep) { // thay số tiền đã gõ bằng số tiền chọn từ gợi ý
     if (text.normalize) text = text.normalize('NFC'); // cùng kiểu chữ có dấu với bộ đọc
+    tok = String(tok || '').trim(); if (!tok) return rep + ' ' + text.trim();
     var re = new RegExp('(^|[^\\p{L}\\d.,/])' + tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\d/])', 'u');
     return re.test(text) ? text.replace(re, function (m0, pre) { return pre + rep; }) : rep + ' ' + text.trim();
   }
@@ -427,7 +460,7 @@
   $('sugg').addEventListener('click', function (e) { var b = e.target.closest('.sg'); if (b) applySugg(SG[+b.dataset.i]); });
 
   /* ---------------- Tab Nhập ---------------- */
-  var mode = 'chi', modeTouched = false, parsed = null, catOverride = null, dateOverride = null;
+  var mode = 'thu', modeTouched = false, parsed = null, catOverride = null, dateOverride = null;
 
   function showMode(m) { [].forEach.call($('type').children, function (c) { c.classList.toggle('on', c.dataset.v === m); }); }
   // Tiền ra / Tiền vào: bàn phím đang bật thì giữ bật, đang tắt thì giữ tắt (không tự bật lên)
@@ -451,7 +484,7 @@
     showMode(!parsed ? mode : (parsed.ok ? parsed.amount > 0 : parsed.income) ? 'thu' : 'chi');
     $('save').disabled = !(parsed && parsed.ok);
     if (!t) {
-      box.innerHTML = rows.length < 5 ? '<span class="small">Gõ số tiền và lý do, VD: <b>45k ăn sáng</b>, <b>1tr2 tiền điện</b>, <b>hôm qua 50k xăng</b></span>' : '';
+      box.innerHTML = rows.length < 5 ? '<span class="small">Gõ số tiền và lý do, VD: <b>500k bán hàng</b>, <b>15tr lương</b>, <b>-45k ăn sáng</b> (dấu − ở đầu là tiền ra)</span>' : '';
     } else if (!parsed.ok) {
       box.innerHTML = '<span class="small">' + (parsed.noAmount && parsed.note ? 'Thêm số tiền, VD <b>45k</b>' : esc(parsed.error)) + '</span>';
     } else {
@@ -519,7 +552,7 @@
     if (!cfg) { openSettings(); return; }
     var x = addEntry({ ts: parsed.ts, note: parsed.note, amount: parsed.amount, cat: parsed.cat });
     $('text').value = ''; catOverride = null; dateOverride = null;
-    mode = 'chi'; modeTouched = false; // khoản sau mặc định lại là tiền ra
+    mode = 'thu'; modeTouched = false; // khoản sau mặc định lại là tiền vào
     updatePreview();
     toast('Đã lưu ' + money(x.amount, true) + ' · ' + x.note, function () { removeEntry(x.id); });
   });
@@ -537,7 +570,7 @@
     $('mNet').className = 'hero' + (s.net > 0 ? ' pos' : s.net < 0 ? ' neg' : '');
     setMoney($('mThu'), s.thu); setMoney($('mChi'), s.chi);
     var recent = rows.slice().sort(function (a, b) { return b.ts - a.ts; }).slice(0, 20);
-    $('recent').innerHTML = listHtml(recent, 'Chưa có khoản nào. Gõ thử “45k ăn sáng” rồi bấm Lưu.');
+    $('recent').innerHTML = listHtml(recent, 'Chưa có khoản nào. Gõ thử “500k bán hàng” rồi bấm Lưu.');
     buildHist();
     if (!$('text').value.trim()) updatePreview(); else renderSugg(); // đang gõ dở thì không vẽ lại ô xem trước
   }
@@ -583,9 +616,10 @@
 
   $('pmode').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
+    if (pmode === b.dataset.v) return;
     pmode = b.dataset.v;
     [].forEach.call(this.children, function (c) { c.classList.toggle('on', c === b); });
-    renderReport();
+    periodAnim('p-f'); renderReport();
   });
   $('prev').onclick = function () { shift(-1); };
   $('next').onclick = function () { shift(1); };
@@ -594,7 +628,10 @@
     if (pmode === 'month') anchor = new Date(y, m + n, 1);
     else if (pmode === 'quarter') anchor = new Date(y, m + 3 * n, 1);
     else anchor = new Date(y + n, m, 1);
-    renderReport();
+    periodAnim(n > 0 ? 'p-r' : 'p-l'); renderReport();
+  }
+  function periodAnim(c) { // chạy lại hiệu ứng trượt của số liệu báo cáo
+    var el = $('tab-report'); el.classList.remove('p-r', 'p-l', 'p-f'); void el.offsetWidth; el.classList.add(c);
   }
 
   function periodRange() {
@@ -654,7 +691,7 @@
         var yv = y(net), h = Math.abs(yv - y0), rr = Math.min(4, h, bw / 2), x0 = cx - bw / 2, x1 = cx + bw / 2, d;
         if (net > 0) d = 'M' + x0 + ',' + y0 + 'V' + (yv + rr) + 'Q' + x0 + ',' + yv + ' ' + (x0 + rr) + ',' + yv + 'H' + (x1 - rr) + 'Q' + x1 + ',' + yv + ' ' + x1 + ',' + (yv + rr) + 'V' + y0 + 'Z';
         else d = 'M' + x0 + ',' + y0 + 'V' + (yv - rr) + 'Q' + x0 + ',' + yv + ' ' + (x0 + rr) + ',' + yv + 'H' + (x1 - rr) + 'Q' + x1 + ',' + yv + ' ' + x1 + ',' + (yv - rr) + 'V' + y0 + 'Z';
-        svg += '<path class="' + (net > 0 ? 'up' : 'dn') + '" style="animation-delay:' + Math.round(i * 300 / buckets.length) + 'ms" d="' + d + '" fill="var(' + (net > 0 ? '--pos' : '--neg') + ')"/>';
+        svg += '<path data-b="' + i + '" class="' + (net > 0 ? 'up' : 'dn') + '" style="animation-delay:' + Math.round(i * 300 / buckets.length) + 'ms" d="' + d + '" fill="var(' + (net > 0 ? '--pos' : '--neg') + ')"/>';
       }
       if (i % every === 0 || (every > 1 && i === buckets.length - 1 && i % every > 2)) svg += '<text x="' + cx + '" y="' + (H - 6) + '" text-anchor="middle">' + b.label + '</text>';
       svg += '<rect data-i="' + i + '" x="' + (L + step * i) + '" y="0" width="' + step + '" height="' + H + '" fill="transparent"/>';
@@ -663,24 +700,59 @@
     box.innerHTML = svg; box.appendChild(tip);
     var key = pmode + periodRange().label; box.classList.toggle('grow', key !== box._key); box._key = key; // đổi kỳ mới cho cột mọc lên
 
-    var s = box.querySelector('svg');
+    var s = box.querySelector('svg'), cur = -1;
+    // Tìm cột theo vị trí ngón tay / con chuột (kéo ngón tay qua lại để xem từng cột)
+    function colAt(e) { var rect = s.getBoundingClientRect(), x = (e.clientX - rect.left) / (rect.width / W); var i = Math.floor((x - L) / step); return i >= 0 && i < buckets.length ? i : -1; }
     function show(e) {
-      var t = e.target.closest('rect[data-i]'); if (!t) return hide();
-      var b = buckets[+t.dataset.i], net = b.thu - b.chi, rect = s.getBoundingClientRect(), k = rect.width / W;
+      var i = colAt(e); if (i < 0) return hide();
+      if (i === cur && tip.style.display === 'block') return;
+      cur = i; s.classList.add('sel');
+      [].forEach.call(s.querySelectorAll('path[data-b]'), function (p) { p.classList.toggle('on', +p.dataset.b === i); });
+      var b = buckets[i], net = b.thu - b.chi, rect = s.getBoundingClientRect(), k = rect.width / W;
       tip.innerHTML = '<b>' + b.full + '</b>Vào: ' + money(b.thu) + '<br>Ra: ' + money(b.chi) + '<br>' + (net >= 0 ? 'Lãi: ' : 'Lỗ: ') + money(Math.abs(net));
-      var cx = (L + step * (+t.dataset.i) + step / 2) * k;
+      var cx = (L + step * i + step / 2) * k;
       tip.style.left = Math.min(Math.max(cx, 70), rect.width - 70) + 'px';
-      tip.style.top = (Math.min(y(net), y0) * k - 6) + 'px';
+      var top = Math.min(y(net), y0) * k - 6;
       tip.style.display = 'block';
+      // Cột cao sát mép trên thì đặt bảng số sang bên cạnh cột (không che cột, không che các ô phía trên biểu đồ)
+      if (top - tip.offsetHeight < 0) {
+        var right = cx < rect.width / 2, gap = bw * k / 2 + 8;
+        tip.style.transform = right ? 'translate(0, 0)' : 'translate(-100%, 0)';
+        tip.style.left = (right ? cx + gap : cx - gap) + 'px'; tip.style.top = (T * k) + 'px';
+      } else { tip.style.transform = ''; tip.style.top = top + 'px'; }
     }
-    function hide() { tip.style.display = 'none'; }
-    s.addEventListener('pointermove', show); s.addEventListener('pointerdown', show); s.addEventListener('pointerleave', hide);
+    function hide() { tip.style.display = 'none'; cur = -1; s.classList.remove('sel'); }
+    // Máy tính: rê chuột là thấy số, chuột ra ngoài thì ẩn.
+    // iPhone: chạm một cái là thấy số và giữ nguyên (không cần giữ tay); chạm lại cột đó hoặc chạm ra ngoài biểu đồ thì ẩn.
+    s.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse') return show(e);
+      var i = colAt(e); if (i === cur && tip.style.display === 'block') { hide(); s._skip = true; } else { s._skip = false; show(e); }
+    });
+    s.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse' || (e.buttons && !s._skip)) show(e); });
+    s.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') hide(); });
+    s.addEventListener('contextmenu', function (e) { e.preventDefault(); }); // giữ lâu không bật menu
+    if (box._off) document.removeEventListener('pointerdown', box._off);
+    box._off = function (e) { if (!box.contains(e.target)) hide(); };
+    document.addEventListener('pointerdown', box._off);
   }
 
   /* ---------------- Tabs, toast, cài đặt ---------------- */
+  // Thanh chọn: thêm một nền trượt; nút nào có class "on" thì nền trượt tới nút đó
+  [].forEach.call(document.querySelectorAll('.seg'), function (seg) {
+    var btns = [].filter.call(seg.children, function (c) { return c.tagName === 'BUTTON'; });
+    var pill = document.createElement('span'); pill.className = 'pill';
+    seg.insertBefore(pill, seg.firstChild); seg.classList.add('slide'); seg.style.setProperty('--n', btns.length);
+    function upd() {
+      var i = -1; btns.forEach(function (b, k) { if (b.classList.contains('on')) i = k; });
+      pill.style.opacity = i < 0 ? 0 : 1; if (i >= 0) seg.style.setProperty('--i', i);
+    }
+    upd(); new MutationObserver(upd).observe(seg, { subtree: true, attributes: true, attributeFilter: ['class'] });
+  });
   var tab = 'add';
   document.querySelector('nav.tabs').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.tab !== tab) { var dir = b.dataset.tab === 'report' ? 'from-r' : 'from-l'; // Báo cáo nằm bên phải
+      ['tab-add', 'tab-report'].forEach(function (id) { $(id).classList.remove('from-l', 'from-r'); $(id).classList.add(dir); }); }
     tab = b.dataset.tab;
     [].forEach.call(this.children, function (c) { c.classList.toggle('on', c === b); });
     $('tab-add').classList.toggle('hide', tab !== 'add');
@@ -735,7 +807,7 @@
   };
   $('openSettings').onclick = openSettings;
   $('closeSettings').onclick = function () { $('settings').classList.remove('show'); };
-  $('sync').onclick = function () { if (!cfg) openSettings(); else sync(); };
+  $('sync').onclick = function () { if (!cfg) openSettings(); else sync({ full: true }); }; // bấm vào chữ "Đã lưu": tải lại toàn bộ
 
   // Đọc "mã kết nối" (URL#MÃ) hoặc "link kết nối" (…#c=URL%23MÃ)
   function parseCode(text) {
@@ -754,9 +826,10 @@
     cfg = { url: url, key: key };
     api({ a: 'ping' }).then(function () {
       if (wasDemo || (old && old.url !== url)) { rows = []; pend = { add: [], del: [], upd: [] }; } // đổi kho dữ liệu → bỏ dữ liệu cũ trên máy
+      ver = ''; save('tc_ver', ''); legacy = false;
       save(LS.cfg, cfg); persist();
       $('settings').classList.remove('show'); $('cSave').disabled = $('cPaste').disabled = false;
-      toast('Đã kết nối. Đang tải dữ liệu…'); sync();
+      toast('Đã kết nối. Đang tải dữ liệu…'); sync({ full: true });
     }).catch(function (e) {
       cfg = old; $('cSave').disabled = $('cPaste').disabled = false;
       $('settings').classList.add('show');
@@ -829,8 +902,11 @@
   }
 
   /* ---------------- Khởi động ---------------- */
-  window.addEventListener('online', sync);
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') sync(); });
+  window.addEventListener('online', function () { sync(); });
+  // Quay lại app: kiểm tra dữ liệu mới (nhẹ: không đổi thì máy chủ chỉ trả lời "không đổi")
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') sync({ quiet: true }); });
+  // App đang mở: 30 giây kiểm tra một lần, để máy kia nhập gì là máy này tự hiện, khỏi phải bấm
+  setInterval(function () { if (document.visibilityState === 'visible' && Date.now() - lastSync > 25000) sync({ quiet: true }); }, 30000);
   window.addEventListener('resize', function () { if (tab === 'report') renderReport(); });
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 
@@ -840,5 +916,5 @@
     history.replaceState(null, '', location.pathname); // xóa mã khỏi thanh địa chỉ
     if (!cfg || cfg.demo || cfg.url !== fromLink.url || cfg.key !== fromLink.key) { openSettings(); connect(fromLink.url, fromLink.key); return; }
   }
-  if (!cfg) openSettings(); else { sync(); if (!coarse) $('text').focus(); }
+  if (!cfg) openSettings(); else { sync({ full: true }); if (!coarse) $('text').focus(); }
 })();

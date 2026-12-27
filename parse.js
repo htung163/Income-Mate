@@ -156,7 +156,7 @@
     if (!num.v || !isFinite(num.v)) return extend(res, { ok: false, error: 'Số tiền không hợp lệ' });
 
     if (!note) { res.note = res.cat; res.noNote = true; }
-    return extend(res, { ok: true, amount: income ? num.v : -num.v, bare: num.bare, raw: num.raw, amtText: pick[0].slice(pick[1].length) });
+    return extend(res, { ok: true, amount: income ? num.v : -num.v, bare: num.bare, raw: num.raw, amtText: pick[0].slice(pick[1].length).trim() }); // bỏ khoảng trắng thừa ở cuối (VD gõ "5" → "5", không phải "5 ")
   }
 
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
